@@ -180,16 +180,16 @@ describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único',
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
     for (const esperado of [
-      'Arqueo de caja',
+      'Arqueo',
       'Cerrar el día',
       'Historial de cierres',
       'Historial de movimientos',
-      'Merma, gastos y arqueo',
+      'Merma · Gasto · Arqueo',
     ]) {
       expect(titulos).toContain(esperado);
     }
-    expect(titulos.indexOf('Arqueo de caja')).toBeGreaterThan(titulos.indexOf('Merma, gastos y arqueo'));
-    expect(titulos.indexOf('Cerrar el día')).toBeGreaterThan(titulos.indexOf('Arqueo de caja'));
+    expect(titulos.indexOf('Arqueo')).toBeGreaterThan(titulos.indexOf('Merma · Gasto · Arqueo'));
+    expect(titulos.indexOf('Cerrar el día')).toBeGreaterThan(titulos.indexOf('Arqueo'));
     expect(titulos.indexOf('Historial de cierres')).toBeGreaterThan(titulos.indexOf('Cerrar el día'));
     expect(titulos.indexOf('Historial de movimientos')).toBeGreaterThan(titulos.indexOf('Historial de cierres'));
     expect(w.text()).not.toContain('Cuadre por período');
@@ -205,7 +205,7 @@ describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único',
 
     const ancla = w.find('#ref-arqueo');
     expect(ancla.exists()).toBe(true);
-    expect(ancla.text()).toContain('Arqueo de caja');
+    expect(ancla.text()).toContain('Arqueo');
     expect(ancla.text()).toContain('Registrar arqueo');
     w.unmount();
   });

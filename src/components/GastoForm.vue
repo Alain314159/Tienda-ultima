@@ -35,21 +35,21 @@
         :open="masDatosAbierto"
         @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open"
       >
-        <summary>Más datos (opcional)</summary>
-        <label class="fld-label" for="gasto-categoria">Categoría (opcional)</label>
+        <summary>Más datos</summary>
+        <label class="fld-label" for="gasto-categoria">Categoría</label>
         <select id="gasto-categoria" v-model="gastoForm.categoria">
-          <option value="">Sin categoría (se guarda como Otros)</option>
+          <option value="">Sin categoría (Otros)</option>
           <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
         </select>
         <label class="fld-label" for="gasto-fecha">Fecha</label>
         <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" :min="fechaMinGasto" />
-        <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
+        <label class="fld-label" for="gasto-nota">Nota</label>
         <input
           id="gasto-nota"
           v-model="gastoForm.nota"
           type="text"
           maxlength="300"
-          placeholder="Nota (opcional)"
+          placeholder="Nota"
           autocorrect="on"
           autocapitalize="sentences"
         />
@@ -64,11 +64,11 @@
            gasto, con banda visible; no es un interruptor que se queda
            encendido. Se apaga al registrar o cancelar. -->
       <div v-if="deBolsillo" class="info-box">
-        Se pagará con fondos personales, no desde la caja. Se registrará como inversión aportada y como gasto.
+        Fondos personales: no sale de caja. Entra como inversión + gasto.
         <button v-if="!gastoForm.editId" class="link-btn" @click="deBolsillo = false">Pagar desde caja</button>
       </div>
       <div v-if="gastoForm.editId" class="texto-08">
-        Si cambias el monto o el concepto, quedará registrado el cambio (antes y después) en el gasto.
+        Cambio registrado (antes/después).
         <label class="fld-label" for="gasto-motivo-correccion">Motivo de la corrección</label>
         <input
           id="gasto-motivo-correccion"
@@ -99,7 +99,7 @@
     </div>
 
     <div class="card" v-if="gastosPorCategoria.length">
-      <h2 class="card-title"><icon name="chart" :size="18" color="var(--pri-txt)"></icon> Por categoría (acumulado)</h2>
+      <h2 class="card-title"><icon name="chart" :size="18" color="var(--pri-txt)"></icon> Por categoría</h2>
       <div v-for="g in gastosPorCategoria" :key="g.cat" class="row">
         <span>{{ g.cat }}</span>
         <b class="neg">{{ fmt(g.monto) }}</b>

@@ -34,7 +34,7 @@
           <div class="u-4ddab819" v-if="esNativo">
             <span>
               Estas copias viven en este teléfono: te protegen de un error de datos, no de perder el teléfono. Para
-              copia fuera, exporta un respaldo y compártelo (Ajustes → Datos y seguridad) o sincroniza con la nube.
+              copia fuera, exporta un respaldo y compártelo (Ajustes → Datos) o sincroniza con la nube.
             </span>
           </div>
           <div class="u-89c88adb" v-else>
@@ -301,7 +301,7 @@ function confirmarCompartir(a: { name: string; fecha?: string }) {
       tono: 'warn',
       msg:
         'Compartirla fuera no te salva si pierdes el teléfono: en otro teléfono no se podrá abrir y no contará como copia fuera. ' +
-        'Para una copia que sí abra fuera, usa «Sacar una copia fuera del teléfono» en Ajustes → Datos y seguridad, cifrada con contraseña.',
+        'Para una copia que sí abra fuera, usa «Copia fuera» en Ajustes → Datos, cifrada con contraseña.',
       textoOk: 'Compartir igual',
       onOk: () => void ejecutarCompartir(a),
     });

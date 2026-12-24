@@ -4,18 +4,14 @@
     <!-- Lote A10: en la variante empleado, un terminal bloqueado o
          revocado no cobra abonos: se muestra la pantalla y nada más. -->
     <div v-if="esVarianteEmpleado && empleadoStore.revocado" class="card u-53663b8b" role="alert">
-      <h2 class="card-title">Tu acceso fue revocado</h2>
+      <h2 class="card-title">Acceso revocado</h2>
       <p class="muted u-ae1d0eae">
-        El jefe te quitó el acceso a la tienda. Este teléfono ya no tiene los datos del negocio: se borraron al recibir
-        la revocación. Si crees que es un error, habla con el jefe: tiene que crearte de nuevo.
+        Sin acceso. Datos borrados de este teléfono. Habla con el jefe: debe crearte de nuevo.
       </p>
     </div>
     <div v-else-if="esVarianteEmpleado && empleadoStore.bloqueado" class="card u-41415797" role="alert">
-      <h2 class="card-title">Terminal bloqueado por el jefe</h2>
-      <p class="muted u-ae1d0eae">
-        No puedes vender ni cobrar abonos hasta que el jefe te desbloquee. No se borró nada: al desbloquearlo sigues
-        como estabas.
-      </p>
+      <h2 class="card-title">Terminal bloqueado</h2>
+      <p class="muted u-ae1d0eae">Sin vender ni cobrar abonos hasta desbloquear. Nada se borró.</p>
     </div>
     <template v-if="!empleadoSinAcceso">
       <!-- Lote A6 (D6): en la variante empleado (sub-ruta `ventas/abonos`)
@@ -46,7 +42,6 @@
       <div class="card">
         <h2 class="card-title">
           <icon name="search" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Buscar
-          fiado
         </h2>
         <div class="search">
           <label class="sr-only" for="busq-fiado">Buscar fiado por cliente</label>
@@ -81,10 +76,7 @@
               Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(abonadoDe(f)) }} ·
               <b class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
             </div>
-            <div class="det">
-              Venció el {{ fmtFechaCorta(f.fechaVencimiento) }}
-              <span v-if="f.ventaId"> · Venta fiada</span>
-            </div>
+            <div class="det">Venció el {{ fmtFechaCorta(f.fechaVencimiento) }}</div>
             <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" />
           </div>
           <div class="u-3c03a7ed">
@@ -118,7 +110,7 @@
               "
               @click="recordarPorWhatsApp(f)"
             >
-              <icon name="message-circle" :size="14"></icon> Recordar por WhatsApp
+              <icon name="message-circle" :size="14"></icon> WhatsApp
             </button>
             <button
               v-if="!esVarianteEmpleado"
@@ -126,7 +118,7 @@
               :aria-label="'Copiar recordatorio de cobro para ' + f.cliente"
               @click="copiarRecordatorio(f)"
             >
-              <icon name="file" :size="14"></icon> Copiar recordatorio
+              <icon name="file" :size="14"></icon> Copiar
             </button>
           </div>
         </div>
@@ -143,9 +135,7 @@
           <icon name="list" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pendientes
           ({{ pendientesFiltrados.length }})
         </h2>
-        <div v-if="pendientesFiltrados.length === 0" class="empty">
-          Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.
-        </div>
+        <div v-if="pendientesFiltrados.length === 0" class="empty">Sin pendientes. Nacen al cobrar como fiado.</div>
         <div v-for="f in pendientesMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
           <div class="info u-634a28be">
             <div class="nm">
@@ -166,7 +156,7 @@
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
             <div v-else class="det">
-              Sin fecha de vencimiento
+              Sin vencimiento
               <b
                 v-if="
                   diasSinVencimientoDe(f) >= configStore.cfg.diasAvisoFiadoSinVencimiento &&
@@ -178,7 +168,7 @@
               >
             </div>
             <div v-if="f.prorrogas && f.prorrogas.length" class="det">
-              Vencimiento prorrogado {{ f.prorrogas.length }}
+              Prorrogado {{ f.prorrogas.length }}
               {{ plural(f.prorrogas.length, 'vez', 'veces') }}
             </div>
             <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" />
@@ -218,7 +208,7 @@
               "
               @click="recordarPorWhatsApp(f)"
             >
-              <icon name="message-circle" :size="14"></icon> Recordar por WhatsApp
+              <icon name="message-circle" :size="14"></icon> WhatsApp
             </button>
             <button
               v-if="!esVarianteEmpleado"
@@ -226,7 +216,7 @@
               :aria-label="'Copiar recordatorio de cobro para ' + f.cliente"
               @click="copiarRecordatorio(f)"
             >
-              <icon name="file" :size="14"></icon> Copiar recordatorio
+              <icon name="file" :size="14"></icon> Copiar
             </button>
           </div>
         </div>

@@ -161,7 +161,7 @@ describe('InventarioView: resumen y agrupación', () => {
 
   it('inventario vacío muestra el vacío explícito', async () => {
     const w = await montar();
-    expect(w.text()).toContain('Aún no hay productos');
+    expect(w.text()).toContain('Sin productos');
     expect(w.text()).toContain('$0.00');
     w.unmount();
   });

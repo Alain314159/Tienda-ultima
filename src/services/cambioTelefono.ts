@@ -49,7 +49,7 @@ export const PASOS_CAMBIO_TELEFONO: PasoCambioTelefono[] = [
     id: 'importar',
     titulo: 'Importa la copia en el teléfono nuevo',
     detalle:
-      'En Ajustes → Datos y seguridad, «Importar datos» y elige el archivo que compartiste. La app guarda una copia previa y te deja deshacer la importación si algo no cuadra.',
+      'En Ajustes → Datos, «Importar datos» y elige el archivo que compartiste. La app guarda una copia previa y te deja deshacer la importación si algo no cuadra.',
     accion: 'importar',
   },
   {

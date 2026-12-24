@@ -214,10 +214,10 @@ describe('A-E2: AjustesModal con etiqueta en cada campo', () => {
     await flushPromises();
     await irA(w, 'tienda');
     expect(inputsSinEtiqueta(w)).toEqual([]);
-    expect(w.find('label[for="aj-nombre"]').text()).toContain('Nombre de tienda');
+    expect(w.find('label[for="aj-nombre"]').text()).toContain('Nombre');
     expect(w.find('label[for="aj-direccion"]').text()).toContain('Dirección');
     expect(w.find('label[for="aj-telefonos"]').text()).toContain('Teléfonos');
-    expect(w.find('label[for="aj-grupo-wa"]').text()).toContain('Grupo de WhatsApp');
+    expect(w.find('label[for="aj-grupo-wa"]').text()).toContain('WhatsApp');
     w.unmount();
   });
 

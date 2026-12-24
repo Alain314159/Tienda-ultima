@@ -723,12 +723,12 @@ describe('superficie Caja', () => {
     await cargarCapital();
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    await vi.waitFor(() => expect(w.text()).toContain('Valor estimado de la tienda'));
+    await vi.waitFor(() => expect(w.text()).toContain('Valor de la tienda'));
     expect(w.text()).toContain('Capitalizar ganancias');
     const boton = w.findAll('button').filter((x) => x.text().includes('Capitalizar ganancias'))[0];
     await boton.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Ganancia disponible para capitalizar');
+    expect(w.text()).toContain('Ganancia:');
     await w.find('#dejar-monto').setValue('400');
     await flushPromises();
     expect(w.text()).toContain('El efectivo en caja no cambia');

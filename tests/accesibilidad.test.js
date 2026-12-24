@@ -212,12 +212,12 @@ describe('encabezados para TalkBack (5.6)', () => {
     // Valor estimado de la tienda (oleada 2 capital) abre; lo diario va después;
     // sin socios (ADR-0016).
     expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
-      'Valor estimado de la tienda',
-      'Merma, gastos y arqueo',
-      'Merma / Ajuste',
+      'Valor de la tienda',
+      'Merma · Gasto · Arqueo',
+      'Merma',
       'Últimos ajustes',
       'Registrar gasto',
-      'Arqueo de caja',
+      'Arqueo',
       'Movimiento del dueño',
       'Cerrar el día',
       'Cerrar el período',
@@ -289,7 +289,7 @@ describe('formularios con etiqueta asociada (5.3)', () => {
     expect(camposSinNombre(w)).toEqual([]);
     // El dinero recibido tiene su etiqueta visible (2.2) e indica que es
     // opcional (2026-12-01): vacío = pago exacto.
-    expect(w.find('label[for="cobro-recibido"]').text()).toBe('Dinero recibido (opcional)');
+    expect(w.find('label[for="cobro-recibido"]').text()).toBe('Recibido (opcional)');
     w.unmount();
   });
 

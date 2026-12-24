@@ -278,7 +278,7 @@ describe('PIN donde faltaba', () => {
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     const ui = useUIStore();
-    const boton = () => w.findAll('button').filter((b) => b.text().includes('Cerrar período y empezar nuevo'))[0];
+    const boton = () => w.findAll('button').filter((b) => b.text().includes('Cerrar período'))[0];
     // Oleada 1 caja: mientras carga, el botón dice «Cargando tus números…».
     await esperar(() => !!boton());
 
@@ -376,7 +376,7 @@ describe('acentos en coincidencias sin stock', () => {
 
     const w = mount(VentasView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('cafe');
     await flushPromises();

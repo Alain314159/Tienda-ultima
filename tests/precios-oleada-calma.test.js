@@ -436,16 +436,16 @@ describe('Inventario: panel de ajuste en bloque e historial visible', () => {
     await flushPromises();
     await botonConTexto(w, 'Ajustar precios').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('No mueve la caja');
+    expect(w.text()).toContain('no mueve caja');
     await w.find('#ajuste-precios-valor').setValue('10');
     await flushPromises();
-    expect(w.text()).toContain('Vista previa: se ajustan 2 de 2 productos');
+    expect(w.text()).toContain('Vista previa: 2 de 2');
     expect(w.text()).toContain('$100.00 → $110.00');
     expect(w.text()).toContain('$50.00 → $55.00');
     // Desmarcar Arroz: solo se ajusta Aceite.
     await w.find('input[aria-label="Incluir Arroz en el ajuste"]').setValue(false);
     await flushPromises();
-    await botonConTexto(w, 'Aplicar ajuste a 1 productos').trigger('click');
+    await botonConTexto(w, 'Aplicar (1)').trigger('click');
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
     expect(ui.confirm.titulo).toBe('Aplicar ajuste de precios');
@@ -453,8 +453,8 @@ describe('Inventario: panel de ajuste en bloque e historial visible', () => {
     await esperar(async () => (await db.productos.get('p1')).precio === 110);
     expect((await db.productos.get('p2')).precio).toBe(50);
     await flushPromises();
-    expect(w.text()).toContain('Último ajuste en bloque: subida del 10 %');
-    await botonConTexto(w, 'Deshacer último ajuste en bloque').trigger('click');
+    expect(w.text()).toContain('Último:');
+    await botonConTexto(w, 'Deshacer ajuste').trigger('click');
     expect(ui.confirm.activo).toBe(true);
     ui.okConfirm();
     await esperar(async () => (await db.productos.get('p1')).precio === 100);
@@ -481,7 +481,7 @@ describe('Inventario: panel de ajuste en bloque e historial visible', () => {
     const fila = w.findAll('.inv-head').filter((f) => f.text().includes('Aceite'))[0];
     await fila.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Historial de precio');
+    expect(w.text()).toContain('Precios');
     expect(w.text()).toContain('Cambio manual');
     expect(w.text()).toContain('$100.00 → $120.00');
     expect(w.text()).toContain('Precio inicial');
@@ -537,7 +537,7 @@ describe('Compras: proveedor, comparador y aviso de margen', () => {
     // Comparador desde las compras registradas, menor costo reciente primero.
     expect(w.text()).toContain('Costo por proveedor');
     expect(w.text()).toContain('Distribuidora López');
-    expect(w.text()).toContain('$55.00 por unidad');
+    expect(w.text()).toContain('$55.00/unidad');
     expect(w.text()).toContain('el menor');
     expect(w.text()).toContain('Mayorista Sur');
     // La precarga trae el proveedor de la última compra.

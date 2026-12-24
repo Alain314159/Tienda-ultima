@@ -388,7 +388,7 @@ describe('A-P5: "Cuándo avisarme" con semántica de botón', () => {
     expect(fila.attributes('role')).toBe('button');
     expect(fila.attributes('tabindex')).toBe('0');
     expect(fila.attributes('aria-expanded')).toBe('false');
-    expect(fila.text()).toContain('Cuándo avisarme');
+    expect(fila.text()).toContain('Avisos');
     w.unmount();
   });
 

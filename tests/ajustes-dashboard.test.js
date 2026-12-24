@@ -102,9 +102,9 @@ describe('AjustesModal: secciones', () => {
     expect(filas).toHaveLength(6);
     expect(filas[0]).toContain('Mi tienda');
     expect(filas[1]).toContain('Pantalla');
-    expect(filas[2]).toContain('Datos y seguridad');
-    expect(filas[3]).toContain('Ventas e inventario');
-    expect(filas[4]).toContain('Notificaciones y avisos');
+    expect(filas[2]).toContain('Datos');
+    expect(filas[3]).toContain('Ventas');
+    expect(filas[4]).toContain('Avisos');
     expect(filas[5]).toContain('Mantenimiento');
     expect(w.text()).not.toContain('Borrar todos los datos');
     w.unmount();
@@ -145,7 +145,7 @@ describe('AjustesModal: secciones', () => {
     await irA(w, 'datos');
     await flushPromises();
 
-    const filaPin = w.findAll('.set-row').filter((r) => r.text().includes('PIN operaciones sensibles'));
+    const filaPin = w.findAll('.set-row').filter((r) => r.text().includes('PIN'));
     expect(filaPin.length).toBe(1);
     const sw = filaPin[0].find('input[type="checkbox"]');
     expect(sw.exists()).toBe(true);
@@ -168,7 +168,7 @@ describe('AjustesModal: secciones', () => {
     const config = useConfigStore();
     await irA(w, 'pantalla');
 
-    const filaBusq = w.findAll('.set-row').filter((r) => r.text().includes('Búsqueda global'));
+    const filaBusq = w.findAll('.set-row').filter((r) => r.text().includes('Buscador'));
     await filaBusq[0].find('input[type="checkbox"]').setValue(false);
     await flushPromises();
     expect(config.cfg.busquedaGlobalActiva).toBe(false);
@@ -182,7 +182,7 @@ describe('AjustesModal: secciones', () => {
     const spyCifrado = vi.spyOn(backup, 'exportarCifrado').mockResolvedValue(undefined);
     await irA(w, 'datos');
 
-    const btnExportar = w.findAll('button').filter((b) => b.text().includes('Sacar una copia fuera del teléfono'));
+    const btnExportar = w.findAll('button').filter((b) => b.text().includes('Copia fuera'));
     expect(btnExportar).toHaveLength(1);
     await btnExportar[0].trigger('click');
     await flushPromises();
@@ -208,7 +208,7 @@ describe('AjustesModal: secciones', () => {
   it('Borrar todo de este teléfono dispara borrarTodo (confirm visible)', async () => {
     const w = montarAjustes();
     await irA(w, 'mantenimiento');
-    const btn = w.findAll('button').filter((b) => b.text().includes('Borrar todo de este teléfono'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Borrar todo'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();

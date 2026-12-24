@@ -174,24 +174,24 @@ describe('VentasView: historial completo y agotados sin duplicado', () => {
     const input = wrapper.find('#busq-hist-ventas');
     await input.setValue('cafe molido');
     // Aún en la espera/recorrido: nunca un vacío falso.
-    expect(wrapper.text()).toContain('Buscando en todo el historial…');
+    expect(wrapper.text()).toContain('Buscando…');
     expect(wrapper.text()).not.toContain('Sin coincidencias');
 
     await vi.waitFor(
       () => {
-        expect(wrapper.text()).toContain('150 ventas encontradas en todo el historial.');
+        expect(wrapper.text()).toContain('150 en todo el historial');
       },
       { timeout: 10000, interval: 50 }
     );
     expect(wrapper.text()).toContain('Café molido');
-    expect(wrapper.text()).not.toContain('Mostrar ventas anteriores');
+    expect(wrapper.text()).not.toContain('Anteriores (');
 
     await input.setValue('zzz');
-    expect(wrapper.text()).toContain('Buscando en todo el historial…');
+    expect(wrapper.text()).toContain('Buscando…');
     expect(wrapper.text()).not.toContain('Sin coincidencias');
     await vi.waitFor(
       () => {
-        expect(wrapper.text()).toContain('Sin coincidencias en todo el historial.');
+        expect(wrapper.text()).toContain('Sin coincidencias.');
       },
       { timeout: 10000, interval: 50 }
     );
@@ -219,9 +219,9 @@ describe('VentasView: historial completo y agotados sin duplicado', () => {
     await input.trigger('click');
     await flushPromises();
 
-    expect(wrapper.text()).toContain('Registrar compra de «Café»');
+    expect(wrapper.text()).toContain('Comprar «Café»');
     expect(wrapper.text()).not.toContain('Crear «cafe»');
-    const boton = wrapper.findAll('button').find((b) => b.text().trim() === 'Registrar compra de «Café»');
+    const boton = wrapper.findAll('button').find((b) => b.text().trim() === 'Comprar «Café»');
     expect(boton).toBeTruthy();
     await boton.trigger('click');
     await flushPromises();

@@ -521,7 +521,7 @@ describe('gasto de bolsillo y corrección con rastro (superficie Caja)', () => {
       .filter((b) => b.text().includes('Pagado con fondos personales'))[0]
       .trigger('click');
     await flushPromises();
-    expect(f.text()).toContain('Se pagará con fondos personales');
+    expect(f.text()).toContain('Fondos personales: no sale de caja');
     await f
       .findAll('button')
       .filter((b) => b.text().trim() === 'Registrar gasto')
@@ -615,7 +615,7 @@ describe('gasto de bolsillo y corrección con rastro (superficie Caja)', () => {
     await flushPromises();
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Fue un retiro personal'))[0]
+      .filter((b) => b.text().includes('Retiro personal'))[0]
       .trigger('click');
     await flushPromises();
     expect(w.text()).toContain('El efectivo en caja no cambia');

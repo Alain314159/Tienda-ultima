@@ -69,7 +69,7 @@ describe('Inventario: filtro por defecto «Con existencia»', () => {
     const w = montar();
     await flushPromises();
     expect(useUIStore().filtroStock).toBe('con-existencia');
-    expect(botonFiltro(w, 'Con existencia').classes()).toContain('activo');
+    expect(botonFiltro(w, 'Existencia').classes()).toContain('activo');
     expect(w.text()).toContain('Arroz con stock');
     expect(w.text()).not.toContain('Frijol agotado');
     w.unmount();
@@ -95,7 +95,7 @@ describe('Inventario: filtro por defecto «Con existencia»', () => {
     await w.find('#busq-prod').setValue('frijol');
     await flushPromises();
     expect(w.text()).toContain('Frijol agotado');
-    expect(w.text()).toContain('Buscando en todo el inventario');
+    expect(w.text()).toContain('Buscando en todo');
     expect(w.text()).not.toContain('Sin productos que coincidan');
     w.unmount();
   });
