@@ -351,6 +351,18 @@ describe('useBackupStore: restauraciones y safety net', () => {
     expect(ui.confirm.titulo).toBe('Deshacer importación');
     ui.okConfirm();
     await esperar(() => vi.mocked(toast.success).mock.calls.some((c) => c[0] === 'Datos restaurados'));
+
+    // P2-4 (revisión oleada APK+dinero): deshacer CONSUME la copia
+    // previa. Antes quedaba guardada y el botón seguía ofreciendo
+    // restaurar ese estado viejo días después, pisando lo nuevo.
+    expect(s.preImportDisponible).toBe(false);
+    expect(s.preImportFecha).toBeNull();
+    expect(await db.config.get('preImportBackup')).toBeUndefined();
+    await s.cargarPreImportInfo();
+    expect(s.preImportDisponible).toBe(false);
+    s.restaurarPreImport();
+    await flushPromises();
+    expect(useUIStore().confirm.activo).toBe(false);
   });
 });
 

@@ -150,6 +150,14 @@ export interface Cierre {
   sobrantes?: number;
   ajustesArqueo?: number;
   /**
+   * Diferencias de cobro del período (falta confirmada): ya restan en
+   * `ganancia`. Se persiste para que la coherencia de la fila remota
+   * (sync/importación) pueda recomprobar la ganancia; sin el campo,
+   * un cierre con falta parecía incoherente y el otro teléfono lo
+   * rechazaba. Ausente en cierres viejos = 0.
+   */
+  diferenciasCobro?: number;
+  /**
    * Lo que deben los clientes por ventas fiadas al cerrar (lote C1/P1,
    * solo dato: la vista del desglose vive en Resúmenes/Caja).
    */

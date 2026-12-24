@@ -18,7 +18,7 @@ import {
   ahoraISO,
 } from '../utils/fecha';
 import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
-import { esVentaRapidaId, itemsVenta } from '../types';
+import { esVentaRapidaId, itemsVenta, diferenciaCobroDeVenta } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
@@ -258,11 +258,14 @@ export function useCuadre() {
     const mermas = m(gp.reduce((s, a) => s + n(a.costoPerdida), 0));
     // FIX-A (R1 E-NUEVO-2): la neta es LA MISMA fórmula que
     // gananciaNetaPeriodo (useCierresStore): bruta − mermas − gastos +
-    // sobrantes + ajustes de arqueo. Antes faltaban los dos últimos y
-    // la neta del cuadre no coincidía con c.ganancia del cierre del
-    // mismo período. Misma valoración que el cierre: el sobrante vale
-    // lo de su lote origen ('aj-<idAjuste>') y el arqueo es el movCaja
-    // 'Ajuste por arqueo' del rango (ingreso +, egreso −).
+    // sobrantes + ajustes de arqueo − diferencias de cobro. Antes
+    // faltaban los dos últimos y la neta del cuadre no coincidía con
+    // c.ganancia del cierre del mismo período. Misma valoración que el
+    // cierre: el sobrante vale lo de su lote origen ('aj-<idAjuste>') y
+    // el arqueo es el movCaja 'Ajuste por arqueo' del rango (ingreso +,
+    // egreso −). La diferencia de cobro (falta confirmada) resta igual
+    // que en la neta del período y en la foto del cierre: es dinero
+    // vendido que no entró.
     const totSobrantes = m(
       ajustesStore.ajustes
         .filter((a) => n(a.cantidad) > 0 && enRango(a.fecha))
@@ -276,9 +279,23 @@ export function useCuadre() {
         .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
         .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
     );
-    const neta = m(bruta - mermas - gastosTotal + totSobrantes + totAjustesArqueo);
+    const totDiferenciasCobro = m(vp.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
+    const neta = m(bruta - mermas - gastosTotal + totSobrantes + totAjustesArqueo - totDiferenciasCobro);
 
-    return { vp, cp, gp, ing, cogs, bruta, mermas, gastosTotal, totSobrantes, totAjustesArqueo, neta };
+    return {
+      vp,
+      cp,
+      gp,
+      ing,
+      cogs,
+      bruta,
+      mermas,
+      gastosTotal,
+      totSobrantes,
+      totAjustesArqueo,
+      totDiferenciasCobro,
+      neta,
+    };
   }
 
   /**
@@ -300,6 +317,7 @@ export function useCuadre() {
       mermas: c.mermas,
       sobrantes: c.totSobrantes,
       ajustesArqueo: c.totAjustesArqueo,
+      diferenciasCobro: c.totDiferenciasCobro,
       ganancia: c.neta,
     };
   }
@@ -319,11 +337,8 @@ export function useCuadre() {
     // fecha de cada registro (2 veces por filtro) y el inicio/fin por
     // registro. El rango es arbitrario (no el período actual), así que no
     // puede reutilizar los totales de período de los stores.
-    const { vp, cp, ing, cogs, bruta, mermas, gastosTotal, totSobrantes, totAjustesArqueo, neta } = cabeceraEnRango(
-      i,
-      f,
-      rep.periodoActivo === 'actual'
-    );
+    const { vp, cp, ing, cogs, bruta, mermas, gastosTotal, totSobrantes, totAjustesArqueo, totDiferenciasCobro, neta } =
+      cabeceraEnRango(i, f, rep.periodoActivo === 'actual');
 
     // Agrupar ventas por (producto, costo, precio)
     const ventasPorClave: Record<
@@ -668,6 +683,7 @@ export function useCuadre() {
       gastos: gastosTotal,
       sobrantes: totSobrantes,
       ajustesArqueo: totAjustesArqueo,
+      diferenciasCobro: totDiferenciasCobro,
       neta,
       numVentas: vp.length,
       margenB: ing > 0 ? ((bruta / ing) * 100).toFixed(2) : '0.00',

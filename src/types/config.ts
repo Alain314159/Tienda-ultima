@@ -170,6 +170,9 @@ export interface ResultadoCuadre {
    * caja (+) o faltante (−); entran en la neta, como en
    * gananciaNetaPeriodo. */
   ajustesArqueo: number;
+  /** Diferencias de cobro del rango (falta confirmada): restan en la
+   * neta, como en gananciaNetaPeriodo y en la foto del cierre. */
+  diferenciasCobro: number;
   neta: number;
   numVentas: number;
   margenB: string;

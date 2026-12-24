@@ -433,6 +433,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       cajaFinal: 'numero',
       sobrantes: 'numero',
       ajustesArqueo: 'numero',
+      diferenciasCobro: 'dinero',
       porCobrar: 'dinero',
       fiadosPendientes: 'entero',
       deshechoEn: 'fecha',

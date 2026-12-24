@@ -96,6 +96,31 @@ describe('Inicio: solo hoy, sin tarjetas del período', () => {
     w.unmount();
   });
 
+  it('P2-1: la ganancia de hoy resta la diferencia de cobro de hoy', async () => {
+    // Venta de 100, ganancia bruta 40, entraron 70: diferencia 30.
+    // Ganancia de hoy = 10, como la neta del período; antes Inicio
+    // mostraba 40 (dinero que no entró).
+    const ahora = new Date().toISOString();
+    await db.ventas.put({
+      id: 'v_falta_hoy',
+      fecha: ahora,
+      items: [{ productoId: 'p1', nombre: 'Pan', cantidad: 1, precio: 100, costo: 60, ganancia: 40 }],
+      total: 100,
+      ganancia: 40,
+      anulada: false,
+      metodoPago: 'efectivo',
+      recibido: 70,
+    });
+    await useVentasStore().cargarVentas();
+    const w = montarDashboard();
+    await flushPromises();
+    await flushPromises();
+    const fila = w.findAll('.row').find((r) => r.text().includes('Ganancia de hoy'));
+    expect(fila.text()).toContain('$10.00');
+    expect(fila.text()).not.toContain('$40.00');
+    w.unmount();
+  });
+
   it('alerta discreta de agotados lleva a Inventario filtrado', async () => {
     await db.productos.bulkPut([
       { id: 'p1', nombre: 'Pan', precio: 100, archivado: false },

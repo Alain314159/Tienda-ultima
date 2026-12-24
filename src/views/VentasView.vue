@@ -527,7 +527,11 @@
         tabindex="-1"
         @keydown="atraparTabCobro"
       >
-        <div class="cobro-scroll">
+        <!-- P2-2: procesando, todo el contenido queda deshabilitado
+             (fieldset: inputs, botones de método/chips, cliente,
+             calculadora); antes solo el pie se deshabilitaba. Lo que
+             se confirmó no se puede editar a mitad de proceso. -->
+        <fieldset class="cobro-scroll" :disabled="procesandoVenta">
           <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
           <div class="cobro-modal">Total a pagar: {{ fmt(cobroModal.total) }}</div>
 
@@ -720,7 +724,7 @@
               @cambio="calcBilletes"
             />
           </template>
-        </div>
+        </fieldset>
 
         <div class="cobro-pie">
           <button class="btn ok" @click="confirmarPagoConClienteNuevo" :disabled="procesandoVenta">

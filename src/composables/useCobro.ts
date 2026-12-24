@@ -412,6 +412,13 @@ export function useCobro() {
       procesandoVenta.value = false;
       ui.cobroProcesando = false;
     };
+    // Foto del cobro confirmado (P2-2 revisión oleada APK+dinero):
+    // TODO lo que procesarVenta decide tras los await (recibido,
+    // método, cliente, vencimiento) se lee de esta copia, nunca del
+    // modal vivo. El modal queda deshabilitado procesando, pero la
+    // copia es la garantía: editar el recibido o cambiar a fiado a
+    // mitad de proceso ya no puede cambiar la venta que se confirmó
+    // (p. ej. agrandar la diferencia de cobro tras el «Falta dinero»).
     const copiaCobro = {
       metodoPago: cobroModal.metodoPago,
       clienteId: cobroModal.clienteId,
@@ -610,20 +617,20 @@ export function useCobro() {
       // el botón. Si el recibido ya cubre (sumó un billete volviendo
       // atrás), es venta en efectivo normal con vuelto: cambio y fiado
       // nunca a la vez. Si no pagó nada, fiado del total como siempre.
-      const recibidoTecleado = nDinero(cobroModal.recibido);
+      const recibidoTecleado = nDinero(copiaCobro.recibido);
       const faltaReal = m(tot - recibidoTecleado);
       const esParcial =
-        cobroModal.metodoPago === 'fiado' &&
-        cobroModal.fiarLoQueFalta &&
+        copiaCobro.metodoPago === 'fiado' &&
+        copiaCobro.fiarLoQueFalta &&
         recibidoTecleado > 0 &&
         faltaReal > EPSILON_DINERO;
       const metodoVenta: MetodoPagoVenta =
-        cobroModal.metodoPago === 'fiado' &&
-        cobroModal.fiarLoQueFalta &&
+        copiaCobro.metodoPago === 'fiado' &&
+        copiaCobro.fiarLoQueFalta &&
         recibidoTecleado > 0 &&
         faltaReal <= EPSILON_DINERO
           ? 'efectivo'
-          : cobroModal.metodoPago;
+          : copiaCobro.metodoPago;
       const esFiado = metodoVenta === 'fiado';
       const pagoInicial = esParcial ? m(recibidoTecleado) : 0;
       // Recibido/vuelto (oleada 1, ventas 3): solo si hubo recibido
@@ -681,23 +688,23 @@ export function useCobro() {
             if (esFiado) {
               // Resolver/crear el cliente contra la BD fresca.
               let cliente: import('../types').Cliente | undefined;
-              if (cobroModal.clienteId) {
-                cliente = await db.clientes.get(cobroModal.clienteId);
+              if (copiaCobro.clienteId) {
+                cliente = await db.clientes.get(copiaCobro.clienteId);
                 // P2-3: el cliente elegido pudo unirse a otro mientras
                 // el modal estaba abierto (u otro teléfono lo unió y la
                 // lista quedó vieja). Resucitarlo con su id partiría la
                 // deuda: el fiado cae en el superviviente del alias.
-                if (!cliente) cliente = await resolverClienteFusionado(cobroModal.clienteId);
+                if (!cliente) cliente = await resolverClienteFusionado(copiaCobro.clienteId);
                 if (!cliente) {
                   cliente = {
-                    id: cobroModal.clienteId,
-                    nombre: normalizarNombreCliente(cobroModal.clienteNombre) || cobroModal.clienteNombre.trim(),
+                    id: copiaCobro.clienteId,
+                    nombre: normalizarNombreCliente(copiaCobro.clienteNombre) || copiaCobro.clienteNombre.trim(),
                     creadoEn: Date.now(),
                   };
                   await db.clientes.put(cliente);
                 }
               } else {
-                const nombreNuevo = normalizarNombreCliente(cobroModal.clienteNuevoNombre || cobroModal.clienteNombre);
+                const nombreNuevo = normalizarNombreCliente(copiaCobro.clienteNuevoNombre || copiaCobro.clienteNombre);
                 if (!nombreNuevo) throw new Error('Elige el cliente de la lista o escribe su nombre para vender fiado');
                 const clave = claveNombreCliente(nombreNuevo);
                 const exacta = claveNombreExactaCliente(nombreNuevo);
@@ -727,7 +734,7 @@ export function useCobro() {
               fiadoGuardado = nuevoFiado(
                 venta,
                 cliente.nombre,
-                cobroModal.fechaVencimiento || null,
+                copiaCobro.fechaVencimiento || null,
                 cliente.id,
                 esParcial
                   ? {

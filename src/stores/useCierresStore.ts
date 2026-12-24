@@ -597,6 +597,7 @@ export const useCierresStore = defineStore('cierres', () => {
           esperada.mermas !== foto.mermas ||
           esperada.sobrantes !== foto.sobrantes ||
           esperada.ajustesArqueo !== foto.ajustesArqueo ||
+          esperada.diferenciasCobro !== foto.diferenciasCobro ||
           esperada.ganancia !== foto.ganancia)
       ) {
         throw new Error(
@@ -630,6 +631,7 @@ export const useCierresStore = defineStore('cierres', () => {
         mermas: foto.mermas,
         sobrantes: foto.sobrantes,
         ajustesArqueo: foto.ajustesArqueo,
+        diferenciasCobro: foto.diferenciasCobro,
         ganancia: foto.ganancia,
         porCobrar,
         fiadosPendientes: fiadosPend.length,

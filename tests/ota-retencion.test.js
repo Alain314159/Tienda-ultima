@@ -121,6 +121,10 @@ describe('oleada APK: decisiones puras', () => {
     };
     expect(decisionRecuperacionRollback(base)).toBe('7.3.0');
     expect(decisionRecuperacionRollback({ ...base, recuperacionIntentadaPara: '7.3.0' })).toBe('7.2.0');
+    // P2-3: con los dos intentados no se vuelve a ninguno (antes la
+    // marca única se pisaba y había bucle 7.3.0 ↔ 7.2.0).
+    expect(decisionRecuperacionRollback({ ...base, recuperacionesIntentadas: ['7.3.0', '7.2.0'] })).toBeNull();
+    expect(decisionRecuperacionRollback({ ...base, recuperacionesIntentadas: ['7.3.0'] })).toBe('7.2.0');
     expect(decisionRecuperacionRollback({ ...base, bloqueados: ['7.3.0', '7.2.0'] })).toBeNull();
     expect(decisionRecuperacionRollback({ ...base, descargados: [] })).toBeNull();
     expect(decisionRecuperacionRollback({ ...base, bundleActual: '7.3.0' })).toBe('7.2.0');
@@ -159,6 +163,7 @@ describe('oleada APK: rollback vuelve al último bueno, no al APK viejo', () => 
     expect(mocks.LiveUpdate.reload).toHaveBeenCalledTimes(1);
     const guardado = JSON.parse(mocks.store.get(CLAVE_ESTADO_OTA));
     expect(guardado.recuperacionIntentadaPara).toBe('7.3.0');
+    expect(guardado.recuperacionesIntentadas).toEqual(['7.3.0']);
     expect(guardado.ultimoBueno).toBe('7.3.0');
   });
 
@@ -173,6 +178,44 @@ describe('oleada APK: rollback vuelve al último bueno, no al APK viejo', () => 
     const r = await marcarAppLista();
     expect(r.recuperadoA).toBe('7.2.0');
     expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '7.2.0' });
+  });
+
+  it('P2-3: la cadena A→B no vuelve a A; agotados los dos se queda en el APK', async () => {
+    sembrarEstado({
+      ultimoBueno: '7.3.0',
+      bundleBuenoAnterior: '7.2.0',
+      recuperacionIntentadaPara: '7.3.0',
+      recuperacionesIntentadas: ['7.3.0'],
+    });
+    mocks.LiveUpdate.ready.mockResolvedValue({ currentBundleId: null, previousBundleId: '7.3.0', rollback: true });
+    const r1 = await marcarAppLista();
+    expect(r1.recuperadoA).toBe('7.2.0');
+    const guardado = JSON.parse(mocks.store.get(CLAVE_ESTADO_OTA));
+    expect(guardado.recuperacionesIntentadas).toEqual(['7.3.0', '7.2.0']);
+    expect(guardado.recuperacionIntentadaPara).toBe('7.2.0');
+
+    // Siguiente arranque: 7.2.0 también revierte. Sin la lista se
+    // volvía a 7.3.0 y el bucle no terminaba nunca.
+    restablecerEstadoOta();
+    vi.clearAllMocks();
+    mocks.LiveUpdate.ready.mockResolvedValue({ currentBundleId: null, previousBundleId: '7.2.0', rollback: true });
+    mocks.LiveUpdate.getDownloadedBundles.mockResolvedValue({ bundleIds: ['7.2.0', '7.3.0', '7.4.0'] });
+    mocks.LiveUpdate.getBlockedBundles.mockResolvedValue({ bundleIds: [] });
+    const r2 = await marcarAppLista();
+    expect(r2.recuperadoA).toBeNull();
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(mocks.LiveUpdate.reload).not.toHaveBeenCalled();
+  });
+
+  it('P2-3: si getBlockedBundles falla no se recupera a ciegas', async () => {
+    sembrarEstado({ ultimoBueno: '7.3.0', bundleBuenoAnterior: '7.2.0' });
+    mocks.LiveUpdate.ready.mockResolvedValue({ currentBundleId: null, previousBundleId: '7.4.0', rollback: true });
+    mocks.LiveUpdate.getBlockedBundles.mockRejectedValue(new Error('plugin caído'));
+    const r = await marcarAppLista();
+    expect(r.huboRollback).toBe(true);
+    expect(r.recuperadoA).toBeNull();
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(mocks.LiveUpdate.reload).not.toHaveBeenCalled();
   });
 
   it('sin bundle bueno conservado se queda en el APK (como antes)', async () => {
@@ -202,6 +245,15 @@ describe('oleada APK: volver a la anterior manual', () => {
     expect(r).toEqual({ destino: 'anterior', version: '7.3.0' });
     expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '7.3.0' });
     expect(mocks.LiveUpdate.reset).not.toHaveBeenCalled();
+  });
+
+  it('P2-3: si getBlockedBundles falla, la vuelta manual cae en el APK, no en un posible bloqueado', async () => {
+    sembrarEstado({ ultimoBueno: '7.4.0', bundleBuenoAnterior: '7.3.0', bundleActual: '7.4.0' });
+    mocks.LiveUpdate.getBlockedBundles.mockRejectedValue(new Error('plugin caído'));
+    const r = await volverVersionAnterior();
+    expect(r).toEqual({ destino: 'apk', version: null });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(mocks.LiveUpdate.reset).toHaveBeenCalledTimes(1);
   });
 
   it('sin anterior descargado cae en el APK', async () => {

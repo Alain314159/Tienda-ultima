@@ -761,6 +761,19 @@ export const useBackupStore = defineStore('backup', () => {
         const datos = await resolverDatosBackupAuto(rec.value);
         if (!datos) return;
         await importarData(datos, importando);
+        // P2-4 (revisión oleada APK+dinero): la copia previa se
+        // CONSUME al deshacer. Si quedara guardada, el botón seguiría
+        // ofreciendo «deshacer la última importación» días después y
+        // un toque restauraría ese estado viejo pisando lo vendido
+        // desde entonces. Solo se borra tras importar con éxito: si
+        // la importación falla, la red de seguridad sigue ahí.
+        try {
+          await db.config.delete('preImportBackup');
+        } catch (e) {
+          console.error('preImportBackup: no se pudo consumir la copia tras deshacer', e);
+        }
+        preImportDisponible.value = false;
+        preImportFecha.value = null;
         ui.ajustesAbierto = false;
         toastMsg('Datos restaurados');
       },

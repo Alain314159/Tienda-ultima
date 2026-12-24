@@ -12,6 +12,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
@@ -25,6 +28,9 @@ import { useCierresStore } from '../src/stores/useCierresStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { ventasEfectivo, saldoCajaDe } from '../src/services/saldoCaja';
 import { generarAsientos, CUENTAS } from '../src/services/libroDiarioGeneracion';
+import { gananciasAcumuladasFrescas } from '../src/services/ganancias';
+import { useCuadre } from '../src/composables/useCuadre';
+import { hoyLocal } from '../src/utils/fecha';
 
 const ventaFalta = {
   id: 'v-falta',
@@ -45,6 +51,11 @@ async function limpiarDb() {
     db.fiados.clear(),
     db.movCaja.clear(),
     db.clientes.clear(),
+    db.retiros.clear(),
+    db.capital.clear(),
+    db.cierres.clear(),
+    db.gastos.clear(),
+    db.ajustes.clear(),
   ]);
 }
 
@@ -165,6 +176,62 @@ describe('falta confirmada: caja suma lo que entró, diferencia registrada', () 
     expect(useCapitalStore().gananciaSinRetirar).toBe(0);
     expect(useCapitalStore().gananciaCapitalizable).toBe(0);
   });
+
+  it('P1: capitalizar/retirar sobre la ganancia mostrada se rechaza (la fresca también resta la diferencia)', async () => {
+    await semillar();
+    // Venta de 100 con costo 20: bruta 80. Entran 30, diferencia 70.
+    // La mostrada es 10; antes gananciasAcumuladasFrescas devolvía 80
+    // y capitalizar la bruta entera pasaba el guardián fresco.
+    useVentasStore().carrito = [{ productoId: 'p_1', nombre: 'Refresco', cant: 2, precio: 50, unidad: 'u' }];
+    const { iniciarCobro, confirmarPago, cobroModal } = useCobro();
+    iniciarCobro();
+    cobroModal.recibido = '30';
+    confirmarPago();
+    const ui = useUIStore();
+    ui.confirm.onOk?.();
+    await esperar(() => useVentasStore().ventas.length === 1 && ui.cobroAbierto === false);
+
+    const capital = useCapitalStore();
+    expect(capital.gananciaSinRetirar).toBe(10);
+    expect(await gananciasAcumuladasFrescas()).toBe(10);
+    await expect(capital.dejarGananciaEnTienda({ monto: 80 })).rejects.toThrow('máximo a capitalizar es $10.00');
+    await expect(capital.registrarSalidaDueno({ monto: 80, concepto: 'Retiro', saco: 'ganancia' })).rejects.toThrow(
+      'retiro máximo de la ganancia disponible es $10.00'
+    );
+    expect(await db.retiros.count()).toBe(0);
+    expect(await db.capital.count()).toBe(0);
+    // El borde exacto sí pasa: capitalizar lo mostrado.
+    const r = await capital.dejarGananciaEnTienda({ monto: 10 });
+    expect(r.exito).toBe(true);
+    expect(capital.gananciaSinRetirar).toBe(0);
+  });
+
+  it('P2-1: el cuadre resta la diferencia (neta y comparación de períodos)', async () => {
+    await semillar();
+    useVentasStore().carrito = [{ productoId: 'p_1', nombre: 'Refresco', cant: 2, precio: 50, unidad: 'u' }];
+    const { iniciarCobro, confirmarPago, cobroModal } = useCobro();
+    iniciarCobro();
+    cobroModal.recibido = '30';
+    confirmarPago();
+    const ui = useUIStore();
+    ui.confirm.onOk?.();
+    await esperar(() => useVentasStore().ventas.length === 1 && ui.cobroAbierto === false);
+
+    const cuadre = useCuadre();
+    const hoy = hoyLocal();
+    const totales = cuadre.totalesRango(hoy, hoy);
+    expect(totales.bruta).toBe(80);
+    expect(totales.diferenciasCobro).toBe(70);
+    expect(totales.ganancia).toBe(10);
+
+    cuadre.rep.fechaInicio = hoy;
+    cuadre.rep.fechaFin = hoy;
+    cuadre.generarReporte();
+    expect(cuadre.rep.resultado.diferenciasCobro).toBe(70);
+    expect(cuadre.rep.resultado.neta).toBe(10);
+    // Y coincide con la neta del período (misma fórmula).
+    expect(cuadre.rep.resultado.neta).toBe(useCierresStore().gananciaNetaPeriodo);
+  });
 });
 
 describe('cancelar mientras procesa no vacía la venta siguiente', () => {
@@ -212,5 +279,34 @@ describe('cancelar mientras procesa no vacía la venta siguiente', () => {
     expect(ventas.carrito[0].productoId).toBe('p_2');
     expect(ui.cobroAbierto).toBe(true);
     expect(localStorage.getItem('carritoPro')).toContain('p_2');
+  });
+
+  it('P2-2: editar el modal mientras procesa no cambia la venta confirmada (lee de la copia)', async () => {
+    await semillar();
+    const cobro = useCobro();
+    cobro.iniciarCobro();
+    cobro.cobroModal.recibido = '20';
+    const promesa = cobro.procesarVenta();
+    expect(cobro.procesandoVenta.value).toBe(true);
+    // Edición a mitad de proceso: agrandar la falta y pasar a fiado.
+    // Antes procesarVenta leía el modal vivo tras los await y la
+    // venta nacía fiada o con diferencia de 25 en vez de 10.
+    cobro.cobroModal.recibido = '5';
+    cobro.cobroModal.metodoPago = 'fiado';
+    cobro.cobroModal.clienteNuevoNombre = 'Intruso';
+    await promesa;
+
+    const venta = (await db.ventas.toArray())[0];
+    expect(venta.metodoPago).toBe('efectivo');
+    expect(venta.recibido).toBe(20);
+    expect(await db.fiados.count()).toBe(0);
+    expect(await db.clientes.count()).toBe(0);
+  });
+
+  it('P2-2: el contenido del modal es un fieldset deshabilitado procesando', () => {
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const vista = readFileSync(join(raiz, 'src/views/VentasView.vue'), 'utf8');
+    expect(vista).toContain('<fieldset class="cobro-scroll" :disabled="procesandoVenta">');
+    expect(vista).toContain('</fieldset>');
   });
 });

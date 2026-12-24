@@ -168,6 +168,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { fmt } from '../utils/formato';
 import type { Recomendacion } from '../types';
+import { diferenciaCobroDeVenta } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -253,11 +254,14 @@ const resumenHoy = computed(() => {
     ventasMonto: m(ventasHoy.reduce((sum, v) => sum + n(v.total), 0)),
     ventasNum: ventasHoy.length,
     // Ganancia de hoy de la fuente única: ganancia de las ventas de
-    // hoy menos los gastos de hoy (misma regla que la neta del
-    // período, recortada al día; sin mermas/arqueo, que se ajustan
-    // en Caja y caen en el período).
+    // hoy menos los gastos de hoy y menos las diferencias de cobro de
+    // hoy (misma regla que la neta del período, recortada al día; sin
+    // mermas/arqueo, que se ajustan en Caja y caen en el período). La
+    // falta confirmada no entró: sin restarla, Inicio prometía hoy
+    // una ganancia que la neta del período ya no reconoce.
     gananciaHoy: m(
       ventasHoy.reduce((sum, v) => sum + n(v.ganancia), 0) -
+        ventasHoy.reduce((sum, v) => sum + diferenciaCobroDeVenta(v), 0) -
         gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)
     ),
     gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),

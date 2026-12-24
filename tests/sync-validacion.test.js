@@ -238,6 +238,29 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
     );
   });
 
+  it('acepta un cierre con diferencias de cobro restadas en la ganancia', () => {
+    // Bruta 400 − gastos 100 − mermas 50 − diferencias 70 = 180. Sin
+    // restar la diferencia en la coherencia, este cierre válido se
+    // rechazaba en el otro teléfono y nunca llegaba.
+    const cierre = {
+      periodo: 'Diciembre',
+      fechaCierre: '2026-12-23T12:00:00.000Z',
+      periodoInicio: '2026-12-01T00:00:00.000Z',
+      periodoFin: '2026-12-23T12:00:00.000Z',
+      ventas: 1000,
+      cogs: 600,
+      gananciaBruta: 400,
+      gastos: 100,
+      mermas: 50,
+      diferenciasCobro: 70,
+      ganancia: 180,
+    };
+    expect(validarFilaRemota(fila('cierres', 'ci2', cierre))).toBe(null);
+    // La misma ganancia sin declarar la diferencia sigue incoherente.
+    const { diferenciasCobro: _sin, ...sinDiferencia } = cierre;
+    expect(validarFilaRemota(fila('cierres', 'ci2', sinDiferencia))).toMatch(/ganancia incoherente/);
+  });
+
   it('rechaza turnos con diferencia incoherente y acepta el turno abierto', () => {
     const turno = {
       estado: 'cerrado',

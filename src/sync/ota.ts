@@ -174,8 +174,17 @@ export interface EstadoOta {
    * Bundle al que ya se intentó volver solo tras un rollback. Si ese
    * también revierte, no se reintenta (bucle de recargas): se prueba
    * el anterior o se queda en el APK. Se limpia al confirmar bueno.
+   * Compatibilidad: es el ÚLTIMO de `recuperacionesIntentadas`, para
+   * que un bundle anterior que lea este estado siga viendo una marca.
    */
   recuperacionIntentadaPara: string | null;
+  /**
+   * TODOS los bundles a los que ya se intentó volver solo en esta
+   * cadena de rollbacks (P2-3 revisión oleada APK+dinero). Con una
+   * sola marca, A fallaba, se probaba B, B fallaba y se volvía a A:
+   * bucle A↔B de recargas. La lista se limpia al confirmar bueno.
+   */
+  recuperacionesIntentadas: string[];
   /** Cuánto tardó el último arranque útil en servir, en ms (A2). */
   ultimoArranqueMs: number | null;
   /**
@@ -232,6 +241,7 @@ const estadoInicial: EstadoOta = {
   ultimoBueno: null,
   bundleBuenoAnterior: null,
   recuperacionIntentadaPara: null,
+  recuperacionesIntentadas: [],
   ultimoArranqueMs: null,
   salud: null,
   ultimosFallosCarga: [],
@@ -266,9 +276,22 @@ export async function cargarEstadoOta(): Promise<EstadoOta> {
   try {
     const guardado = (await Storage.getJSON(CLAVE_ESTADO_OTA)) as Partial<EstadoOta> | null;
     if (guardado && typeof guardado === 'object') {
+      // Lista anti-bucle: la guardada si es válida, más la marca
+      // única de versiones anteriores (sin duplicar).
+      const intentadas = Array.isArray(guardado.recuperacionesIntentadas)
+        ? guardado.recuperacionesIntentadas.filter((b): b is string => typeof b === 'string' && b.length > 0)
+        : [];
+      if (
+        typeof guardado.recuperacionIntentadaPara === 'string' &&
+        guardado.recuperacionIntentadaPara &&
+        !intentadas.includes(guardado.recuperacionIntentadaPara)
+      ) {
+        intentadas.push(guardado.recuperacionIntentadaPara);
+      }
       estadoOtaRef.value = {
         ...estadoInicial,
         ...guardado,
+        recuperacionesIntentadas: intentadas,
         // Estado de una versión anterior (sin el ajuste) o valor
         // corrupto: apagado, que es el defecto.
         preguntarAntesDatosMoviles: guardado.preguntarAntesDatosMoviles === true,
@@ -402,14 +425,17 @@ export function decisionRecuperacionRollback(opciones: {
   bundleActual: string | null;
   descargados: readonly string[];
   bloqueados: readonly string[];
-  recuperacionIntentadaPara: string | null;
+  recuperacionIntentadaPara?: string | null;
+  recuperacionesIntentadas?: readonly string[];
 }): string | null {
   const descargados = new Set(opciones.descargados);
   const bloqueados = new Set(opciones.bloqueados);
+  const intentadas = new Set(opciones.recuperacionesIntentadas ?? []);
+  if (opciones.recuperacionIntentadaPara) intentadas.add(opciones.recuperacionIntentadaPara);
   for (const candidato of [opciones.ultimoBueno, opciones.bundleBuenoAnterior]) {
     if (!candidato) continue;
     if (candidato === opciones.bundleActual) continue;
-    if (candidato === opciones.recuperacionIntentadaPara) continue;
+    if (intentadas.has(candidato)) continue;
     if (!descargados.has(candidato)) continue;
     if (bloqueados.has(candidato)) continue;
     return candidato;
@@ -456,10 +482,12 @@ export async function podarBundlesOta(): Promise<string[]> {
 
 /**
  * Tras un rollback del plugin (cae al APK), vuelve solo al último
- * bundle bueno conservado: `setNextBundle` + `reload`. La marca
- * `recuperacionIntentadaPara` se guarda ANTES de recargar, para que
- * si ese bundle también revierte no haya bucle. Devuelve el destino
- * o `null` si no hay ninguno (se queda en el APK, como antes).
+ * bundle bueno conservado: `setNextBundle` + `reload`. El destino se
+ * suma a `recuperacionesIntentadas` ANTES de recargar, para que si
+ * ese bundle también revierte no se reintente ninguno de la cadena
+ * (sin lista había bucle A↔B). Si no se pueden leer los bloqueados
+ * no se recupera. Devuelve el destino o `null` si no hay ninguno
+ * (se queda en el APK, como antes).
  */
 async function recuperarUltimoBuenoTrasRollback(actual: string | null): Promise<string | null> {
   try {
@@ -468,8 +496,16 @@ async function recuperarUltimoBuenoTrasRollback(actual: string | null): Promise<
       LiveUpdate.getDownloadedBundles(),
       LiveUpdate.getBlockedBundles()
         .then((r) => r.bundleIds ?? [])
-        .catch(() => [] as string[]),
+        .catch(() => null as string[] | null),
     ]);
+    // P2-3: si no se sabe qué bundles están bloqueados, NO se
+    // recupera a ciegas: el destino podría ser justo el bloqueado y
+    // la recarga caería otra vez (bucle). Quedarse en el APK es el
+    // estado seguro; la próxima comprobación puede reintentarlo.
+    if (bloqueados === null) {
+      Log.warn('ota: no se pudieron leer los bundles bloqueados; no se recupera solo, se queda en el APK');
+      return null;
+    }
     const destino = decisionRecuperacionRollback({
       ultimoBueno: estadoOtaRef.value.ultimoBueno,
       bundleBuenoAnterior: estadoOtaRef.value.bundleBuenoAnterior,
@@ -477,9 +513,14 @@ async function recuperarUltimoBuenoTrasRollback(actual: string | null): Promise<
       descargados: bundleIds ?? [],
       bloqueados,
       recuperacionIntentadaPara: estadoOtaRef.value.recuperacionIntentadaPara,
+      recuperacionesIntentadas: estadoOtaRef.value.recuperacionesIntentadas,
     });
     if (!destino) return null;
-    estadoOtaRef.value = { ...estadoOtaRef.value, recuperacionIntentadaPara: destino };
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      recuperacionIntentadaPara: destino,
+      recuperacionesIntentadas: [...new Set([...estadoOtaRef.value.recuperacionesIntentadas, destino])],
+    };
     try {
       await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
     } catch (e) {
@@ -794,6 +835,7 @@ export async function confirmarBundleCuandoSirva(opciones: {
         : estadoOtaRef.value.bundleBuenoAnterior,
     // Confirmado bueno: la marca anti-bucle ya no hace falta.
     recuperacionIntentadaPara: null,
+    recuperacionesIntentadas: [],
     ultimoArranqueMs: arranqueMs,
     ultimosFallosCarga: arranque ? [...arranque.fallosCarga] : estadoOtaRef.value.ultimosFallosCarga,
   };
@@ -1876,21 +1918,27 @@ export async function volverVersionAnterior(): Promise<{ destino: 'anterior' | '
       LiveUpdate.getDownloadedBundles(),
       LiveUpdate.getBlockedBundles()
         .then((r) => r.bundleIds ?? [])
-        .catch(() => [] as string[]),
+        .catch(() => null as string[] | null),
       LiveUpdate.getCurrentBundle()
         .then((r) => r.bundleId ?? null)
         .catch(() => estadoOtaRef.value.bundleActual),
     ]);
     // Manual: manda el anterior al actual; si el actual no es el
     // último bueno (p. ej. bundle del APK), el último bueno sirve.
-    const destino = decisionRecuperacionRollback({
-      ultimoBueno: estadoOtaRef.value.bundleBuenoAnterior,
-      bundleBuenoAnterior: estadoOtaRef.value.ultimoBueno,
-      bundleActual: actual,
-      descargados: bundleIds ?? [],
-      bloqueados,
-      recuperacionIntentadaPara: null,
-    });
+    // Sin saber los bloqueados no se elige anterior a ciegas (podría
+    // ser el bloqueado): se cae en el APK, como sin anterior.
+    const destino =
+      bloqueados === null
+        ? null
+        : decisionRecuperacionRollback({
+            ultimoBueno: estadoOtaRef.value.bundleBuenoAnterior,
+            bundleBuenoAnterior: estadoOtaRef.value.ultimoBueno,
+            bundleActual: actual,
+            descargados: bundleIds ?? [],
+            bloqueados,
+            recuperacionIntentadaPara: null,
+            recuperacionesIntentadas: [],
+          });
     if (destino) {
       await LiveUpdate.setNextBundle({ bundleId: destino });
       estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };

@@ -113,15 +113,17 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
     const mermas = num(datos.mermas);
     const ganancia = num(datos.ganancia);
     // W-P7: la ganancia del cierre suma además sobrantes de inventario y
-    // ajustes de arqueo (cerrarPeriodo). Ausentes = 0 (cierres viejos).
+    // ajustes de arqueo (cerrarPeriodo) y resta las diferencias de
+    // cobro (falta confirmada). Ausentes = 0 (cierres viejos).
     const sobrantes = num(datos.sobrantes) ?? 0;
     const ajustesArqueo = num(datos.ajustesArqueo) ?? 0;
+    const diferenciasCobro = num(datos.diferenciasCobro) ?? 0;
     if (
       bruta !== null &&
       gastos !== null &&
       mermas !== null &&
       ganancia !== null &&
-      Math.abs(ganancia - (bruta - gastos - mermas + sobrantes + ajustesArqueo)) > 0.01
+      Math.abs(ganancia - (bruta - gastos - mermas + sobrantes + ajustesArqueo - diferenciasCobro)) > 0.01
     ) {
       return 'ganancia incoherente con bruta, gastos y mermas';
     }

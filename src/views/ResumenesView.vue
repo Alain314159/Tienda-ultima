@@ -219,6 +219,9 @@
               (rep.resultado.ajustesArqueo >= 0 ? '+' : '-') + fmt(Math.abs(rep.resultado.ajustesArqueo))
             }}</b>
           </div>
+          <div v-if="rep.resultado.diferenciasCobro !== 0" class="row">
+            <span>− Diferencias de cobro</span><b class="neg">-{{ fmt(rep.resultado.diferenciasCobro) }}</b>
+          </div>
           <div class="row total">
             <span>= Ganancia neta</span>
             <b :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
@@ -252,6 +255,9 @@
           ><b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
             (rep.resultado.ajustesArqueo >= 0 ? '+' : '-') + fmt(Math.abs(rep.resultado.ajustesArqueo))
           }}</b>
+        </div>
+        <div class="row" v-if="rep.resultado.diferenciasCobro !== 0">
+          <span>Diferencias de cobro</span><b class="neg">-{{ fmt(rep.resultado.diferenciasCobro) }}</b>
         </div>
         <div class="row total">
           <span>Ganancia neta</span>

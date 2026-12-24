@@ -269,6 +269,11 @@ body > .modal-box {
 .modal-box.cobro-box .cobro-scroll {
   overflow-y: auto;
   padding: 1.35rem 1.35rem 0.5rem;
+  /* Es un <fieldset> (deshabilitado mientras el cobro procesa): fuera
+     el borde/margen/ancho mínimo que el navegador le pone por defecto. */
+  border: 0;
+  margin: 0;
+  min-width: 0;
 }
 
 .modal-box.cobro-box .cobro-pie {

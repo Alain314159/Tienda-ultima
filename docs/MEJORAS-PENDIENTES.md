@@ -1614,6 +1614,29 @@ sección toca el código.
 
 ---
 
+## Residuales de la revisión oleada APK+dinero (2026-12-23, solo documentados)
+
+La diferencia de cobro (falta confirmada) ya resta en la ganancia neta del
+período, en la foto y la fila del cierre, en el cuadre/comparación, en la
+ganancia de hoy de Inicio y en la validación fresca de retirar/capitalizar.
+Quedan dos superficies de solo lectura que siguen mostrando la ganancia
+**bruta** de la venta, sin restar la diferencia, y que no se tocaron en esa
+revisión:
+
+- **Gráficos de ventas** (`useGraficos` y las series de
+  `agregadosArranque`): el bucket `g` suma `v.ganancia` tal cual. Si se
+  quiere que el gráfico coincida con la neta, hay que restar
+  `diferenciaCobroDeVenta(v)` en ambos sitios (y en el agregado de
+  arranque, que es la misma serie calculada en streaming).
+- **Historial de ventas** (`HistorialVentaItem`): el `+ganancia` de cada
+  venta es la bruta; la diferencia ya se muestra al expandir («Diferencia
+  de cobro X (no entró a caja)»), así que es una decisión de presentación,
+  no un número que mande en ningún saldo.
+
+Ninguna de las dos alimenta retiros, capitalización ni cierres.
+
+---
+
 ## Lo que se verificó que está bien (para no «arreglar» lo que funciona)
 
 - La venta es atómica (transacción Dexie con stock fresco y aborto ante
