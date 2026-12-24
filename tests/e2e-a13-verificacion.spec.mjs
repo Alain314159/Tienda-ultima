@@ -143,12 +143,12 @@ try {
   await esperar(1200);
   await jefe.click('button:has-text("Crear producto")');
   await esperar(700);
-  await jefe.fill('input[placeholder="Nombre del producto"]', 'Café');
-  await jefe.fill('input[placeholder="Precio de venta"]', '100');
+  await jefe.fill('#prod-nombre', 'Café');
+  await jefe.fill('#prod-precio', '100');
   await clickVisible(jefe, 'button:has-text("Guardar")');
   // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
-  // «Seguir en Inventario» como un usuario antes de navegar.
-  await clickVisible(jefe, '.modal-box button:has-text("Seguir en Inventario")');
+  // «Inventario» como un usuario antes de navegar.
+  await clickVisible(jefe, '.modal-box button:text-is("Inventario")');
   await esperar(1500);
   ok('jefe: producto Café creado', (await leerTabla(jefe, 'productos')).length === 1);
 
@@ -236,7 +236,7 @@ try {
   ok('empleado: /equipo lo devuelve a Ventas', emp.url().includes('#/ventas'));
 
   // Vende 1 Café en efectivo.
-  await emp.fill('input[placeholder="Buscar producto por nombre o código..."]', 'Café');
+  await emp.fill('input[placeholder="Buscar producto..."]', 'Café');
   await esperar(1000);
   const dropVenta = await emp.$('.drop-item');
   if (dropVenta) await dropVenta.click();
@@ -245,7 +245,7 @@ try {
   await esperar(1200);
   await emp.fill('#cobro-recibido', '100');
   await esperar(500);
-  await clickVisible(emp, '.modal-box button:has-text("Confirmar pago")');
+  await clickVisible(emp, '.modal-box button:text-is("Confirmar")');
   await esperar(2500);
   await autoConfirmarModal(emp, 'Confirmar');
   const ventasEmp = (await leerTabla(emp, 'ventas')).filter((v) => !v.anulada);

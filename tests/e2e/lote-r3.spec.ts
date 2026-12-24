@@ -282,7 +282,7 @@ test.describe('lote r3 — H-E2 en el navegador', () => {
     const btnArqueo = page.locator('#ref-arqueo').getByRole('button', { name: 'Registrar arqueo' });
     await expect(btnArqueo).toBeVisible();
     await expect(btnArqueo).toBeDisabled();
-    await expect(page.getByText('La carga de datos falló: reintenta desde el aviso de arriba')).toBeVisible();
+    await expect(page.getByText('Carga falló: reintenta arriba antes de arquear.')).toBeVisible();
 
     // Cobro: con un producto en el carrito, «Cobrar venta» deshabilitado.
     // La lista de productos aparece al enfocar el buscador.

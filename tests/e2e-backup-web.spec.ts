@@ -69,12 +69,12 @@ async function nombresProductos(page: Page): Promise<string[]> {
 async function crearProducto(page: Page, nombre: string, precio: string) {
   await page.locator('nav button:has-text("Inventario")').click();
   await page.locator('button:has-text("Crear producto")').first().click();
-  await page.fill('input[placeholder="Nombre del producto"]', nombre);
-  await page.fill('input[placeholder="Precio de venta"]', precio);
+  await page.fill('#prod-nombre', nombre);
+  await page.fill('#prod-precio', precio);
   await page.locator('.modal-box button:has-text("Guardar")').filter({ visible: true }).first().click();
   // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
-  // «Seguir en Inventario» como un usuario antes de navegar.
-  await page.locator('.modal-box button:has-text("Seguir en Inventario")').filter({ visible: true }).first().click();
+  // «Inventario» como un usuario antes de navegar.
+  await page.locator('.modal-box button:text-is("Inventario")').filter({ visible: true }).first().click();
   // La app normaliza el nombre al guardar (primera en mayúscula, resto
   // en minúscula: «Cafe E2E» queda «Cafe e2e»).
   const esperado = nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase();
@@ -130,11 +130,7 @@ test('respaldo web: importar un export real reemplaza los datos (hallazgo 4)', a
   await abrirDatos(page);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tienda-e2e-'));
   const rutaRespaldo = path.join(tmp, 'respaldo-e2e.json');
-  await page
-    .locator('.modal-box button:has-text("Sacar una copia fuera del teléfono")')
-    .filter({ visible: true })
-    .first()
-    .click();
+  await page.locator('.modal-box button:text-is("Copia fuera")').filter({ visible: true }).first().click();
   const descarga = page.waitForEvent('download', { timeout: 15000 });
   await page.locator('.modal-box button:has-text("Sin cifrar")').filter({ visible: true }).first().click();
   await (await descarga).saveAs(rutaRespaldo);

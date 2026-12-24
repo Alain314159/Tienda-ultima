@@ -160,10 +160,10 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await page.click('button:has-text("Crear producto")');
     await esperar(700);
 
-    await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
-    await page.fill('input[placeholder="Precio de venta"]', '8');
+    await page.fill('#prod-nombre', 'Papa Test');
+    await page.fill('#prod-precio', '8');
     // Crear corto (2026-12-22): el stock mínimo vive plegado en
-    // «Más datos (opcional)»; se abre como haría un usuario.
+    // «Más datos»; se abre como haría un usuario.
     await page.evaluate(() => {
       const d = document.querySelector('.modal-box details');
       if (d && !d.open) d.querySelector('summary')?.click();
@@ -173,8 +173,8 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
     // Oleada 2: tras crear, la app abre el diálogo «Producto guardado»
     // (ofrece registrar su compra; nace sin stock). Se cierra como un
-    // usuario con «Seguir en Inventario» antes de seguir navegando.
-    await clickVisible(page, '.modal-box button:has-text("Seguir en Inventario")');
+    // usuario con «Inventario» antes de seguir navegando.
+    await clickVisible(page, '.modal-box button:text-is("Inventario")');
     await esperar(1500);
 
     const numProd = await leerDB(page, 'productos', arr => arr.length);
@@ -230,7 +230,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await page.click('nav button:has-text("Ventas")');
     await esperar(1200);
 
-    await page.fill('input[placeholder="Buscar producto por nombre o código..."]', 'Papa');
+    await page.fill('input[placeholder="Buscar producto..."]', 'Papa');
     await esperar(1000);
     const dropVenta = await page.$('.drop-item');
     if (dropVenta) await dropVenta.click();
@@ -251,7 +251,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     // rechaza el pago, no se registra la venta y el modal queda abierto.
     await page.fill('#cobro-recibido', '100');
     await esperar(500);
-    await clickVisible(page, '.modal-box button:has-text("Confirmar pago")');
+    await clickVisible(page, '.modal-box button:text-is("Confirmar")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');
 
@@ -282,11 +282,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await esperar(700);
     await page.click('.sheet button:has-text("Caja")');
     await esperar(1200);
-    await clickVisible(page, '.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")');
+    await clickVisible(page, '.card:has-text("Merma · Gasto · Arqueo") button:has-text("Registrar gasto")');
     await esperar(600);
 
     // Gasto corto (2026-12-22): la categoría vive plegada en
-    // «Más datos (opcional)» dentro de #ref-gasto.
+    // «Más datos» dentro de #ref-gasto.
     await page.evaluate(() => {
       const d = document.querySelector('#ref-gasto details');
       if (d && !d.open) d.querySelector('summary')?.click();

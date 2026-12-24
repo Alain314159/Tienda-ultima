@@ -136,8 +136,8 @@ const irACaja = async (page) => {
     await esperar(1200);
     await page.click('button:has-text("Crear producto")');
     await esperar(700);
-    await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
-    await page.fill('input[placeholder="Precio de venta"]', '8');
+    await page.fill('#prod-nombre', 'Papa Test');
+    await page.fill('#prod-precio', '8');
     // Crear corto (2026-12-22): stock mínimo plegado en «Más datos».
     await page.evaluate(() => {
       const d = document.querySelector('.modal-box details');
@@ -147,8 +147,8 @@ const irACaja = async (page) => {
     await page.fill('input[placeholder="Stock mín."]', '3');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
     // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
-    // «Seguir en Inventario» como un usuario antes de navegar.
-    await clickVisible(page, '.modal-box button:has-text("Seguir en Inventario")');
+    // «Inventario» como un usuario antes de navegar.
+    await clickVisible(page, '.modal-box button:text-is("Inventario")');
     await esperar(1500);
     check('Producto creado en DB', (await leerDB(page, 'productos', (arr) => arr.length)) === 1);
 
@@ -186,7 +186,7 @@ const irACaja = async (page) => {
     console.log('\n▶️  TEST: Registrar venta de 3 a $8');
     await page.click('nav button:has-text("Ventas")');
     await esperar(1200);
-    await page.fill('input[placeholder="Buscar producto por nombre o código..."]', 'Papa');
+    await page.fill('input[placeholder="Buscar producto..."]', 'Papa');
     await esperar(1000);
     const dropVenta = await page.$('.drop-item');
     if (dropVenta) await dropVenta.click();
@@ -204,7 +204,7 @@ const irACaja = async (page) => {
       await montoRecibido.fill('100');
       await esperar(500);
     }
-    await clickVisible(page, '.modal-box button:has-text("Confirmar pago")');
+    await clickVisible(page, '.modal-box button:text-is("Confirmar")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');
     const ventaData = await leerDB(page, 'ventas', (arr) => {
@@ -223,7 +223,7 @@ const irACaja = async (page) => {
     // W4 (2026-12-09): exportar es en dos pasos — «Exportar respaldo»
     // abre el selector y «Sin cifrar» descarga el JSON plano.
     const respaldoPath = path.join(os.tmpdir(), 'respaldo-e2e-' + Date.now() + '.json');
-    await clickVisible(page, 'button:has-text("Sacar una copia fuera del teléfono")');
+    await clickVisible(page, 'button:text-is("Copia fuera")');
     await esperar(600);
     const downloadPromise = page.waitForEvent('download', { timeout: 15000 });
     await clickVisible(page, 'button:has-text("Sin cifrar")');
@@ -250,8 +250,8 @@ const irACaja = async (page) => {
     console.log('\n▶️  TEST: Arqueo con faltante (físico 0, sistema 24)');
     await irACaja(page);
     // HITO 3: el formulario de arqueo se abre con su botón en la tarjeta
-    // "Merma, gastos y arqueo" (el de envío está dentro de #ref-arqueo).
-    await clickVisible(page, '.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar arqueo")');
+    // "Merma · Gasto · Arqueo" (el de envío está dentro de #ref-arqueo).
+    await clickVisible(page, '.card:has-text("Merma · Gasto · Arqueo") button:has-text("Registrar arqueo")');
     await page.fill('#arqueo-fisico', '0');
     await page.fill('#arqueo-nota', 'Prueba E2E');
     await esperar(500);
@@ -291,7 +291,7 @@ const irACaja = async (page) => {
     // ============ CERRAR PERÍODO ============
     console.log('\n▶️  TEST: Cerrar período');
     await irACaja(page);
-    await clickVisible(page, 'button:has-text("Cerrar Período y Empezar Nuevo")');
+    await clickVisible(page, 'section:visible button:text-is("Cerrar período")');
     // Oleada 2 cierre: el botón de confirmar dice la acción, no «Confirmar».
     await autoConfirmarModal(page, 'Cerrar período');
     await esperar(2000);
@@ -310,12 +310,12 @@ const irACaja = async (page) => {
     await esperar(1200);
     await page.click('button:has-text("Crear producto")');
     await esperar(700);
-    await page.fill('input[placeholder="Nombre del producto"]', 'Basura Test');
-    await page.fill('input[placeholder="Precio de venta"]', '1');
+    await page.fill('#prod-nombre', 'Basura Test');
+    await page.fill('#prod-precio', '1');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
     // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
-    // «Seguir en Inventario» como un usuario antes de navegar.
-    await clickVisible(page, '.modal-box button:has-text("Seguir en Inventario")');
+    // «Inventario» como un usuario antes de navegar.
+    await clickVisible(page, '.modal-box button:text-is("Inventario")');
     await esperar(1500);
     check('Producto basura creado (2 productos)', (await leerDB(page, 'productos', (arr) => arr.length)) === 2);
 

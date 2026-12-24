@@ -187,7 +187,7 @@ test.describe('lote r4 — H-P1/H-M5: rechazos de fecha en el navegador', () => 
     await page.getByRole('button', { name: 'Registrar gasto' }).first().click();
     await expect(page.locator('#ref-gasto')).toBeVisible();
     // Gasto corto (2026-12-22): fecha y categoría viven plegadas en
-    // «Más datos (opcional)»; se abre como haría un usuario.
+    // «Más datos»; se abre como haría un usuario.
     await page.locator('#ref-gasto summary', { hasText: 'Más datos' }).click();
     await page.locator('#gasto-fecha').fill(mananaISO());
     await page.locator('#gasto-categoria').selectOption('Luz');
@@ -229,9 +229,9 @@ test.describe('lote r4 — H-P1/H-M5: rechazos de fecha en el navegador', () => 
     await page.locator('[data-metodo="fiado"]').click();
     await page.locator('#cobro-cliente').fill('Juan');
     await page.getByRole('button', { name: /Juan Pérez/ }).click();
-    await page.getByText('Fecha de vencimiento (opcional)').click();
+    await page.getByText('Vencimiento (opcional)', { exact: true }).click();
     await page.locator('#cobro-vencimiento').fill(ayerISO());
-    await page.getByRole('button', { name: 'Confirmar pago', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
 
     const toasts = page.getByRole('region', { name: 'Notifications alt+T' });
     await expect(toasts.getByText('ya pasó')).toBeVisible();

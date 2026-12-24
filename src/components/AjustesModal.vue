@@ -486,7 +486,7 @@
               role="button"
               tabindex="0"
               :aria-expanded="ui.umbralesAbierto"
-              aria-label="Cuándo avisarme"
+              aria-label="Avisos: cuándo avisarme"
               @click="ui.umbralesAbierto = !ui.umbralesAbierto"
               @keydown="teclaActiva($event, () => (ui.umbralesAbierto = !ui.umbralesAbierto))"
             >

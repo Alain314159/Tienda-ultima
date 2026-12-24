@@ -113,10 +113,10 @@ test.describe('B5 dos pestañas (jefe y empleado)', () => {
 
       await empleado.goto(BASE_URL + '#/auditoria');
       await expect(empleado).toHaveURL(/#\/caja/);
-      await expect(empleado.locator('text=Merma, gastos y arqueo').first()).toBeVisible();
+      await expect(empleado.locator('text=Merma · Gasto · Arqueo').first()).toBeVisible();
       // El formulario de arqueo se abre con su botón (v-show).
       await empleado.locator('button:has-text("Registrar arqueo")').first().click();
-      await expect(empleado.locator('text=Arqueo de caja').first()).toBeVisible();
+      await expect(empleado.locator('#ref-arqueo').getByRole('heading', { name: 'Arqueo', exact: true })).toBeVisible();
 
       // Accesibilidad de la vista tocada por el lote (axe-core).
       const axe = await new AxeBuilder({ page: empleado }).analyze();
@@ -157,7 +157,7 @@ test.describe('B5 dos pestañas (jefe y empleado)', () => {
       // Cierre con solape, sembrado SIN recargar: el store lo lee fresco
       // de la BD al cerrar.
       await empleado.goto(BASE_URL + '#/caja');
-      await expect(empleado.locator('button:has-text("Cerrar período y empezar nuevo")').first()).toBeVisible({
+      await expect(empleado.locator('section:visible button:text-is("Cerrar período")').first()).toBeVisible({
         timeout: 10000,
       });
       await sembrar(
@@ -165,7 +165,7 @@ test.describe('B5 dos pestañas (jefe y empleado)', () => {
         '2026-11-20T10:00:00.000Z',
         cierreEn('c_solapa', '2026-11-20T10:00:00.000Z', '2026-11-25T10:00:00.000Z')
       );
-      await empleado.locator('button:has-text("Cerrar período y empezar nuevo")').first().click();
+      await empleado.locator('section:visible button:text-is("Cerrar período")').first().click();
       // Oleada 2 cierre: el botón de confirmar dice la acción.
       const btnConfirmar = empleado
         .locator('.modal-box button:has-text("Cerrar período")')
@@ -309,7 +309,7 @@ test.describe('B5 dos pestañas (jefe y empleado)', () => {
       // Sin internet, la app sigue funcionando offline: Caja abre y el
       // arqueo se ve (el lote no depende de la red para la UI).
       await empleado.goto(DEV_URL + '#/caja');
-      await expect(empleado.locator('text=Merma, gastos y arqueo').first()).toBeVisible({ timeout: 10000 });
+      await expect(empleado.locator('text=Merma · Gasto · Arqueo').first()).toBeVisible({ timeout: 10000 });
 
       // Vuelve internet: se para el worker y la nube responde otra vez.
       await empleado.evaluate((u) => import(u).then((m) => m.pararOffline()), helperUrl);

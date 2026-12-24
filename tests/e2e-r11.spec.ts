@@ -120,10 +120,10 @@ test('A-E2 + A-E3: Ajustes tiene etiquetas, trampa de foco, Escape y retorno de 
   await tabNoEscapa(page);
   // A-E2: etiquetas programaticas en Mi tienda.
   await dialogo.getByRole('button', { name: 'Mi tienda' }).click();
-  await expect(page.getByLabel('Nombre de tienda')).toBeVisible();
-  await expect(page.getByLabel('Dirección (lista de precios)')).toBeVisible();
-  await expect(page.getByLabel('Teléfonos')).toBeVisible();
-  await expect(page.getByLabel('Grupo de WhatsApp')).toBeVisible();
+  await expect(page.getByLabel('Nombre', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Dirección', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Teléfonos', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('WhatsApp', { exact: true })).toBeVisible();
   await axeSinViolaciones(page, '[role="dialog"]');
   // Escape cierra y el foco vuelve al boton Ajustes.
   await page.keyboard.press('Escape');
@@ -220,7 +220,7 @@ test('A-E3: modal de cobro con trampa de foco, Escape y retorno de foco', async 
   const errores = vigilarErrores(page);
   await sembrarYRecargar(page);
   await page.locator('nav.nav button', { hasText: 'Ventas' }).click();
-  await page.getByPlaceholder('Buscar producto por nombre o código...').fill('Aceite');
+  await page.getByPlaceholder('Buscar producto...', { exact: true }).fill('Aceite');
   await expect(page.getByText('Aceite R11').first()).toBeVisible({ timeout: 10000 });
   // El resultado del buscador agrega al carrito.
   await page.locator('.drop-item', { hasText: 'Aceite R11' }).first().click();

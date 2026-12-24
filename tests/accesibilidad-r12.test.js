@@ -367,7 +367,7 @@ describe('A-P4: textareas de SyncWifi con etiqueta', () => {
   });
 });
 
-describe('A-P5: "Cuándo avisarme" con semántica de botón', () => {
+describe('A-P5: "Avisos: cuándo avisarme" con semántica de botón', () => {
   async function montarNotificaciones() {
     useUIStore().ajustesAbierto = true;
     const w = mount(AjustesModal, {
@@ -383,12 +383,15 @@ describe('A-P5: "Cuándo avisarme" con semántica de botón', () => {
 
   it('lleva role=button, tabindex y aria-expanded, y el nombre es el texto visible', async () => {
     const w = await montarNotificaciones();
-    const fila = w.find('[aria-label="Cuándo avisarme"]');
+    const fila = w.find('[aria-label="Avisos: cuándo avisarme"]');
     expect(fila.exists()).toBe(true);
     expect(fila.attributes('role')).toBe('button');
     expect(fila.attributes('tabindex')).toBe('0');
     expect(fila.attributes('aria-expanded')).toBe('false');
     expect(fila.text()).toContain('Avisos');
+    // WCAG 2.5.3 (axe label-content-name-mismatch): el nombre accesible
+    // contiene el texto visible «Avisos».
+    expect(fila.attributes('aria-label')).toContain('Avisos');
     w.unmount();
   });
 
@@ -396,13 +399,13 @@ describe('A-P5: "Cuándo avisarme" con semántica de botón', () => {
     const ui = useUIStore();
     ui.umbralesAbierto = false;
     const w = await montarNotificaciones();
-    const fila = w.find('[aria-label="Cuándo avisarme"]');
+    const fila = w.find('[aria-label="Avisos: cuándo avisarme"]');
     await fila.trigger('keydown', { key: 'Enter' });
     await flushPromises();
     expect(ui.umbralesAbierto).toBe(true);
-    expect(w.find('[aria-label="Cuándo avisarme"]').attributes('aria-expanded')).toBe('true');
+    expect(w.find('[aria-label="Avisos: cuándo avisarme"]').attributes('aria-expanded')).toBe('true');
     expect(w.find('label[for="aj-umbral-cierre"]').exists()).toBe(true);
-    await w.find('[aria-label="Cuándo avisarme"]').trigger('keydown', { key: ' ' });
+    await w.find('[aria-label="Avisos: cuándo avisarme"]').trigger('keydown', { key: ' ' });
     await flushPromises();
     expect(ui.umbralesAbierto).toBe(false);
     w.unmount();

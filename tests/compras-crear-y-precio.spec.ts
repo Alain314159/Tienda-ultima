@@ -118,7 +118,7 @@ test('B) Compras: cambiar el precio de venta sin perder cantidad ni costo', asyn
   await page.fill('#prod-nombre', 'Aceite');
   await page.fill('#prod-precio', '200');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await page.locator('.modal-box button:has-text("Seguir en Inventario")').filter({ visible: true }).first().click();
+  await page.locator('.modal-box button:text-is("Inventario")').filter({ visible: true }).first().click();
   await esperar(1000);
   await aportar(page);
 
@@ -138,7 +138,7 @@ test('B) Compras: cambiar el precio de venta sin perder cantidad ni costo', asyn
   await page.getByRole('button', { name: 'Modificar precio de venta' }).click();
   await expect(page.locator('#compra-precio-venta')).toHaveValue('200');
   await page.fill('#compra-precio-venta', '250');
-  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 
   // Precio guardado y visible; cantidad y costo intactos.
   await expect(page.locator('section:visible')).toContainText('$250.00', { timeout: 10000 });

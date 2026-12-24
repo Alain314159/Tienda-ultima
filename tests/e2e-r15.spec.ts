@@ -69,16 +69,16 @@ async function crearProducto(page: Page, nombre = 'Papa Test', precio = '8', esp
   await esperar(1200);
   await page.click('button:has-text("Crear producto")');
   await esperar(700);
-  await page.fill('input[placeholder="Nombre del producto"]', nombre);
-  await page.fill('input[placeholder="Precio de venta"]', precio);
+  await page.fill('#prod-nombre', nombre);
+  await page.fill('#prod-precio', precio);
   // Producto corto (UX 2026-12-22): el stock mínimo vive plegado.
   await page.locator('.modal-box summary:has-text("Más datos")').first().click();
   await esperar(300);
   await page.fill('input[placeholder="Stock mín."]', '3');
   await page.locator('.modal-box button:has-text("Guardar")').filter({ visible: true }).first().click();
   // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
-  // «Seguir en Inventario» como un usuario antes de navegar.
-  await page.locator('.modal-box button:has-text("Seguir en Inventario")').filter({ visible: true }).first().click();
+  // «Inventario» como un usuario antes de navegar.
+  await page.locator('.modal-box button:text-is("Inventario")').filter({ visible: true }).first().click();
   await esperar(1500);
   expect(await leerDB(page, 'productos', (arr) => arr.length)).toBe(esperados);
 }
@@ -187,7 +187,7 @@ test('C-P4 Gasto: monto ∞ (el navegador lo vacía) se rechaza; el gasto válid
   // primero como un usuario (aportar deja la vista en Caja).
   await aportar(page);
 
-  await page.locator('.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")').click();
+  await page.locator('.card:has-text("Merma · Gasto · Arqueo") button:has-text("Registrar gasto")').click();
   await esperar(600);
 
   // Gasto corto (UX 2026-12-22): la categoría vive plegada en «Más datos».
@@ -239,7 +239,7 @@ test('C-P5: solo efectivo (ADR-0014): el cobro ofrece efectivo y fiado; el gasto
   await esperar(700);
   await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
-  await page.locator('.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")').click();
+  await page.locator('.card:has-text("Merma · Gasto · Arqueo") button:has-text("Registrar gasto")').click();
   await esperar(600);
   // Sin selector de método: solo efectivo y no se ofrece otro
   // (recorte/UX 2026-12-22).
@@ -248,7 +248,7 @@ test('C-P5: solo efectivo (ADR-0014): el cobro ofrece efectivo y fiado; el gasto
   // Cobro: efectivo y fiado; nada más.
   await page.click('nav button:has-text("Ventas")');
   await esperar(1200);
-  await page.fill('input[placeholder="Buscar producto por nombre o código..."]', 'Papa');
+  await page.fill('input[placeholder="Buscar producto..."]', 'Papa');
   await esperar(1000);
   await page.locator('.drop-item').first().click();
   await esperar(800);
@@ -276,7 +276,7 @@ test('C-P6: la búsqueda de Ventas filtra por useUIStore y el chip del Dashboard
   // Ventas: la búsqueda deja solo el producto buscado.
   await page.click('nav button:has-text("Ventas")');
   await esperar(1200);
-  await page.fill('input[placeholder="Buscar producto por nombre o código..."]', 'café');
+  await page.fill('input[placeholder="Buscar producto..."]', 'café');
   await esperar(1000);
   await expect(page.locator('.drop-item', { hasText: 'Café Molido' })).toHaveCount(1);
   await expect(page.locator('.drop-item', { hasText: 'Papa Test' })).toHaveCount(0);

@@ -73,10 +73,7 @@ test('comprobar un respaldo válido informa sin restaurar', async ({ page }) => 
 
 test('exportar en plano descarga con fecha y hora en el nombre', async ({ page }) => {
   await abrirDatosSeguridad(page);
-  await page
-    .locator('[data-seccion="datos"] button', { hasText: 'Sacar una copia fuera del teléfono' })
-    .first()
-    .click();
+  await page.locator('[data-seccion="datos"] button', { hasText: 'Copia fuera' }).first().click();
   const descargaPromise = page.waitForEvent('download', { timeout: 20000 });
   await page.locator('[data-seccion="datos"] button', { hasText: 'Sin cifrar' }).click();
   const descarga = await descargaPromise;

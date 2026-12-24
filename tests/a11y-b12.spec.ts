@@ -236,9 +236,9 @@ test('A-P2: axe en Resúmenes con gráficos sin violaciones (incluido role-img-a
   expect(results.violations).toEqual([]);
 });
 
-test('A-P5: "Cuándo avisarme" se abre con Enter y el modal pasa axe', async ({ page }) => {
+test('A-P5: "Avisos: cuándo avisarme" se abre con Enter y el modal pasa axe', async ({ page }) => {
   await abrirAjustes(page, 'notificaciones');
-  const fila = page.locator('[aria-label="Cuándo avisarme"]');
+  const fila = page.locator('[aria-label="Avisos: cuándo avisarme"]');
   await expect(fila).toHaveAttribute('role', 'button');
   await expect(fila).toHaveAttribute('aria-expanded', 'false');
   await fila.focus();
