@@ -31,6 +31,18 @@
  * - Espejo legado sin enlace (concepto «Gasto: …» / «Abono de fiado: …»
  *   con misma fecha, monto y tipo, no reclamado por otra fuente): se
  *   enlaza en vez de crear un gemelo que duplicaría la caja.
+ * - Duplicados: una fuente puede traer DOS espejos a la vez (enlazado
+ *   + derivado, derivado + legado sin enlace, enlazado + legado, o un
+ *   gasto fuera de caja con dos espejos vivos). Elegir uno y dejar el
+ *   otro sumaba doble en `saldoCajaDe` para siempre: por fuente se
+ *   retira TODO espejo candidato no elegido. La asignación es global
+ *   y determinista (mismo orden en dos teléfonos: misma elección y
+ *   mismos borrados, sin duplicar al sincronizar): primero eligen las
+ *   fuentes de caja (enlazado > derivado), los legados se reservan
+ *   para las fuentes que aún no tienen espejo (un legado que es el
+ *   único espejo de OTRA fuente idéntica no se borra como duplicado
+ *   de esta) y solo el legado sobrante tras esa reserva se retira.
+ *   Un espejo elegido por otra fuente nunca se borra.
  * - Idempotente: con los espejos sanos el plan es vacío y no se
  *   escribe nada (ni filas ni cambios de sync).
  * - Una sola transacción Dexie con `cambios` en el alcance: o entra
@@ -93,23 +105,134 @@ export function planReparacionEspejos(datos: DatosEspejos): PlanReparacionEspejo
       reclamados.add(idMovDeAbono(a.id));
     }
   }
-  const adoptados = new Set<string>();
+  /**
+   * Una fuente de dinero con su espejo esperado. La asignación
+   * espejo↔fuente es global (ver cabecera): dos fuentes idénticas
+   * compiten por los mismos legados y un duplicado de una puede ser
+   * el único espejo de la otra.
+   */
+  interface Fuente {
+    gasto?: Gasto;
+    fiado?: Fiado;
+    indiceAbono: number;
+    /** false = gasto fuera de caja: no debe conservar espejo alguno. */
+    enCaja: boolean;
+    tipo: 'ingreso' | 'egreso';
+    fecha: string;
+    monto: number;
+    concepto: string;
+    conceptoOk: (concepto: string) => boolean;
+    enlazadoId?: string | null;
+    derivadoId: string;
+    esperado: Omit<MovCaja, 'id'>;
+    elegido?: MovCaja;
+    reparada: boolean;
+  }
+  const fuentes: Fuente[] = [];
+  for (const g of datos.gastos) {
+    const monto = Math.max(0, m(n(g.monto)));
+    const concepto = 'Gasto: ' + (g.categoria || '') + ' - ' + (g.concepto || '');
+    fuentes.push({
+      gasto: g,
+      indiceAbono: -1,
+      enCaja: gastoSaleDeCaja(g),
+      tipo: 'egreso',
+      fecha: g.fecha,
+      monto,
+      concepto,
+      conceptoOk: (c) => c.startsWith('Gasto: '),
+      enlazadoId: g.movId,
+      derivadoId: idMovDeGasto(g.id),
+      esperado: { fecha: g.fecha, tipo: 'egreso', monto, concepto, nota: g.nota || '' },
+      reparada: false,
+    });
+  }
+  for (const f of datos.fiados) {
+    (f.abonos || []).forEach((a, indiceAbono) => {
+      const monto = Math.max(0, m(n(a.monto)));
+      const concepto = 'Abono de fiado: ' + (f.cliente || '');
+      fuentes.push({
+        fiado: f,
+        indiceAbono,
+        enCaja: true,
+        tipo: 'ingreso',
+        fecha: a.fecha,
+        monto,
+        concepto,
+        conceptoOk: (c) => c === concepto,
+        enlazadoId: a.movId,
+        derivadoId: idMovDeAbono(a.id),
+        esperado: {
+          fecha: a.fecha,
+          registradaEn: a.registradaEn || a.fecha,
+          tipo: 'ingreso',
+          monto,
+          concepto,
+          metodoPago: 'efectivo',
+        },
+        reparada: false,
+      });
+    });
+  }
 
-  const buscarLegado = (
-    tipo: 'ingreso' | 'egreso',
-    fecha: string,
-    monto: number,
-    conceptoOk: (concepto: string) => boolean
-  ): MovCaja | undefined =>
-    datos.movCaja.find(
-      (mv) =>
-        !reclamados.has(mv.id) &&
-        !adoptados.has(mv.id) &&
-        mv.tipo === tipo &&
-        mv.fecha === fecha &&
-        m(n(mv.monto)) === monto &&
-        conceptoOk(mv.concepto || '')
-    );
+  /** Espejos elegidos por alguna fuente: nunca se borran como duplicado ajeno. */
+  const elegidos = new Set<string>();
+  const aBorrar = new Set<string>();
+  const marcarBorrar = (fuente: Fuente, id: string): void => {
+    if (elegidos.has(id) || aBorrar.has(id)) return;
+    aBorrar.add(id);
+    plan.movCajaBorrar.push(id);
+    fuente.reparada = true;
+  };
+  const esCandidatoLegado = (fuente: Fuente, mv: MovCaja): boolean =>
+    !reclamados.has(mv.id) &&
+    !elegidos.has(mv.id) &&
+    mv.tipo === fuente.tipo &&
+    mv.fecha === fuente.fecha &&
+    m(n(mv.monto)) === fuente.monto &&
+    fuente.conceptoOk(mv.concepto || '');
+
+  // Fase A: cada fuente de caja elige su espejo enlazado o derivado
+  // (en ese orden, como siempre). Si otra fuente ya eligió esa fila
+  // (enlace compartido por un merge), se pasa al siguiente candidato:
+  // una fila no puede ser el espejo de dos fuentes.
+  for (const fuente of fuentes) {
+    if (!fuente.enCaja) continue;
+    for (const id of [fuente.enlazadoId, fuente.derivadoId]) {
+      if (!id || elegidos.has(id)) continue;
+      const fila = porId.get(id);
+      if (!fila) continue;
+      fuente.elegido = fila;
+      elegidos.add(fila.id);
+      break;
+    }
+  }
+  // Fase B: los legados sin enlace se reservan para las fuentes que
+  // aún no tienen espejo, primero por concepto exacto y luego por el
+  // criterio histórico («Gasto: …»). Así el legado que es el único
+  // espejo de otra fuente idéntica se adopta ahí y no se retira como
+  // duplicado de una fuente ya servida.
+  for (const exacto of [true, false]) {
+    for (const fuente of fuentes) {
+      if (!fuente.enCaja || fuente.elegido) continue;
+      const legado = datos.movCaja.find(
+        (mv) => esCandidatoLegado(fuente, mv) && (!exacto || (mv.concepto || '') === fuente.concepto)
+      );
+      if (legado) {
+        fuente.elegido = legado;
+        elegidos.add(legado.id);
+      }
+    }
+  }
+  // Fase C: legado sobrante tras la reserva = duplicado de alguna
+  // fuente que ya tiene espejo (o de un gasto fuera de caja): se
+  // retira, porque si no suma doble en pantalla para siempre. Un
+  // legado que no casa con ninguna fuente es huérfano y no se toca.
+  for (const mv of datos.movCaja) {
+    if (reclamados.has(mv.id) || elegidos.has(mv.id)) continue;
+    const fuente = fuentes.find((f) => esCandidatoLegado(f, mv) && (!f.enCaja || f.elegido));
+    if (fuente) marcarBorrar(fuente, mv.id);
+  }
 
   /** Deja el espejo de una fuente como debe estar; true si hubo cambio. */
   const asegurarEspejo = (esperado: MovCaja, existente: MovCaja | undefined): boolean => {
@@ -137,76 +260,63 @@ export function planReparacionEspejos(datos: DatosEspejos): PlanReparacionEspejo
     return cambia;
   };
 
-  for (const g of datos.gastos) {
-    const monto = Math.max(0, m(n(g.monto)));
-    const concepto = 'Gasto: ' + (g.categoria || '') + ' - ' + (g.concepto || '');
-    if (!gastoSaleDeCaja(g)) {
-      // Fuera de caja con espejo: GastoForm lo borra al editar; si un
+  // Fase D: por fuente, retirar todo candidato enlazado/derivado no
+  // elegido (el legado sobrante ya cayó en la fase C), dejar el
+  // elegido como manda la fuente y enlazar/desenlazar la fuente.
+  const abonosCorregidos = new Map<Fiado, Fiado['abonos']>();
+  for (const fuente of fuentes) {
+    for (const id of [fuente.enlazadoId, fuente.derivadoId]) {
+      if (!id || id === fuente.elegido?.id || !porId.has(id)) continue;
+      // Fuera de caja con dos espejos (enlazado + derivado) o de caja
+      // con enlazado + derivado: el no elegido sumaba doble. Si otra
+      // fuente lo eligió, marcarBorrar lo respeta.
+      marcarBorrar(fuente, id);
+    }
+    if (!fuente.enCaja) {
+      // Fuera de caja: GastoForm borra el espejo al editar; si un
       // merge lo resucitó, la pantalla resta un dinero que el libro
-      // acredita fuera. Se retira el espejo enlazado/derivado/legado.
-      const espejo =
-        (g.movId ? porId.get(g.movId) : undefined) ||
-        porId.get(idMovDeGasto(g.id)) ||
-        buscarLegado('egreso', g.fecha, monto, (c) => c.startsWith('Gasto: '));
-      if (espejo) {
-        adoptados.add(espejo.id);
-        plan.movCajaBorrar.push(espejo.id);
-        plan.reparados++;
-      }
-      if (g.movId) {
-        plan.gastosPoner.push({ ...g, movId: null });
-        if (!espejo) plan.reparados++;
+      // acredita fuera. Sin espejo y sin enlace.
+      if (fuente.gasto?.movId) {
+        plan.gastosPoner.push({ ...fuente.gasto, movId: null });
+        fuente.reparada = true;
       }
       continue;
     }
-    const enlazado = g.movId ? porId.get(g.movId) : undefined;
-    const derivado = porId.get(idMovDeGasto(g.id));
-    const legado =
-      !enlazado && !derivado ? buscarLegado('egreso', g.fecha, monto, (c) => c.startsWith('Gasto: ')) : undefined;
-    const espejo = enlazado || derivado || legado;
-    if (legado) adoptados.add(legado.id);
-    const movId = espejo ? espejo.id : idMovDeGasto(g.id);
-    const cambioEspejo = asegurarEspejo(
-      { id: movId, fecha: g.fecha, tipo: 'egreso', monto, concepto, nota: g.nota || '' },
-      espejo
-    );
-    const cambioEnlace = g.movId !== movId;
-    if (cambioEnlace) plan.gastosPoner.push({ ...g, movId });
-    if (cambioEspejo || cambioEnlace) plan.reparados++;
+    let movId = fuente.elegido?.id;
+    if (!movId) {
+      movId = fuente.derivadoId;
+      // El id derivado lo ocupa el espejo elegido de otra fuente
+      // (enlace cruzado de un merge): crear encima pisaría ese espejo
+      // ajeno legítimo. Id alternativo determinista: dos teléfonos
+      // eligen el mismo y la segunda corrida ya lo trae enlazado.
+      if (porId.has(movId)) {
+        let sufijo = 2;
+        while (porId.has(movId + '-' + sufijo) || elegidos.has(movId + '-' + sufijo)) sufijo++;
+        movId = movId + '-' + sufijo;
+      }
+      elegidos.add(movId);
+    }
+    if (asegurarEspejo({ id: movId, ...fuente.esperado }, fuente.elegido)) fuente.reparada = true;
+    if (fuente.gasto) {
+      if (fuente.gasto.movId !== movId) {
+        plan.gastosPoner.push({ ...fuente.gasto, movId });
+        fuente.reparada = true;
+      }
+    } else if (fuente.fiado) {
+      const abono = (fuente.fiado.abonos || [])[fuente.indiceAbono];
+      if (abono && abono.movId !== movId) {
+        let abonos = abonosCorregidos.get(fuente.fiado);
+        if (!abonos) {
+          abonos = [...(fuente.fiado.abonos || [])];
+          abonosCorregidos.set(fuente.fiado, abonos);
+        }
+        abonos[fuente.indiceAbono] = { ...abono, movId };
+        fuente.reparada = true;
+      }
+    }
   }
-
-  for (const f of datos.fiados) {
-    let fiadoCorregido: Fiado | null = null;
-    const abonos = (f.abonos || []).map((a) => {
-      const monto = Math.max(0, m(n(a.monto)));
-      const concepto = 'Abono de fiado: ' + (f.cliente || '');
-      const enlazado = a.movId ? porId.get(a.movId) : undefined;
-      const derivado = porId.get(idMovDeAbono(a.id));
-      const legado =
-        !enlazado && !derivado ? buscarLegado('ingreso', a.fecha, monto, (c) => c === concepto) : undefined;
-      const espejo = enlazado || derivado || legado;
-      if (legado) adoptados.add(legado.id);
-      const movId = espejo ? espejo.id : idMovDeAbono(a.id);
-      const cambioEspejo = asegurarEspejo(
-        {
-          id: movId,
-          fecha: a.fecha,
-          registradaEn: a.registradaEn || a.fecha,
-          tipo: 'ingreso',
-          monto,
-          concepto,
-          metodoPago: 'efectivo',
-        },
-        espejo
-      );
-      const cambioEnlace = a.movId !== movId;
-      if (cambioEspejo || cambioEnlace) plan.reparados++;
-      if (!cambioEnlace) return a;
-      fiadoCorregido = f;
-      return { ...a, movId };
-    });
-    if (fiadoCorregido) plan.fiadosPoner.push({ ...f, abonos });
-  }
+  for (const [fiado, abonos] of abonosCorregidos) plan.fiadosPoner.push({ ...fiado, abonos });
+  plan.reparados = fuentes.filter((f) => f.reparada).length;
 
   return plan;
 }

@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { db } from '../src/db';
-import { repararEspejosCaja } from '../src/services/repararEspejosCaja';
+import { planReparacionEspejos, repararEspejosCaja } from '../src/services/repararEspejosCaja';
 import { saldoCajaFresco } from '../src/services/saldoCaja';
 
 const F = '2026-01-02T00:00:00.000Z';
@@ -124,5 +124,78 @@ describe('repararEspejosCaja (BD)', () => {
     const cambiosAntes = await db.cambios.count();
     expect(await repararEspejosCaja()).toBe(0);
     expect(await db.cambios.count()).toBe(cambiosAntes);
+  });
+
+  it('duplicados enlazado+derivado+legado: retira los no elegidos y no toca el espejo ajeno', async () => {
+    // g1 con tres espejos candidatos y g2 idéntico con el suyo
+    // legítimo: antes el no elegido seguía sumando doble permanente.
+    for (const id of ['g1', 'g2']) {
+      await db.gastos.put({
+        id,
+        fecha: F,
+        categoria: 'servicios',
+        concepto: 'luz',
+        monto: 30,
+        metodoPago: 'efectivo',
+        saleDeCaja: true,
+        movId: 'mc-gasto-' + id,
+      });
+    }
+    for (const id of ['mc-gasto-g1', 'mc-gasto-g2', 'mc-legado']) {
+      await db.movCaja.put({ id, fecha: F, tipo: 'egreso', monto: 30, concepto: 'Gasto: servicios - luz' });
+    }
+    // Un segundo espejo derivado para g1 vía enlace viejo compartido:
+    // g1 enlaza mc-viejo y su derivado mc-gasto-g1 queda duplicado.
+    await db.gastos.put({
+      id: 'g1',
+      fecha: F,
+      categoria: 'servicios',
+      concepto: 'luz',
+      monto: 30,
+      metodoPago: 'efectivo',
+      saleDeCaja: true,
+      movId: 'mc-viejo',
+    });
+    await db.movCaja.put({ id: 'mc-viejo', fecha: F, tipo: 'egreso', monto: 30, concepto: 'Gasto: servicios - luz' });
+
+    // Dos teléfonos con la misma foto planifican lo mismo: misma
+    // elección y mismos borrados, así el sync no duplica ni resucita.
+    const foto = {
+      gastos: await db.gastos.toArray(),
+      fiados: await db.fiados.toArray(),
+      movCaja: await db.movCaja.toArray(),
+    };
+    const planA = planReparacionEspejos(foto);
+    const planB = planReparacionEspejos(structuredClone(foto));
+    expect(planB.movCajaBorrar.sort()).toEqual(planA.movCajaBorrar.sort());
+    expect(planA.movCajaBorrar.sort()).toEqual(['mc-gasto-g1', 'mc-legado']);
+
+    expect(await repararEspejosCaja()).toBe(1);
+    expect((await db.movCaja.toArray()).map((mv) => mv.id).sort()).toEqual(['mc-gasto-g2', 'mc-viejo']);
+    expect(await saldoCajaFresco(0)).toBe(-60);
+    // Idempotente también tras retirar duplicados.
+    expect(await repararEspejosCaja()).toBe(0);
+    expect(await db.movCaja.count()).toBe(2);
+  });
+
+  it('gasto fuera de caja con dos espejos: retira ambos', async () => {
+    await db.gastos.put({
+      id: 'g1',
+      fecha: F,
+      categoria: 'servicios',
+      concepto: 'luz',
+      monto: 30,
+      metodoPago: 'transferencia',
+      saleDeCaja: false,
+      movId: 'mc-viejo',
+    });
+    for (const id of ['mc-viejo', 'mc-gasto-g1']) {
+      await db.movCaja.put({ id, fecha: F, tipo: 'egreso', monto: 30, concepto: 'Gasto: servicios - luz' });
+    }
+    expect(await repararEspejosCaja()).toBe(1);
+    expect(await db.movCaja.count()).toBe(0);
+    expect((await db.gastos.get('g1')).movId).toBeNull();
+    expect(await saldoCajaFresco(0)).toBe(0);
+    expect(await repararEspejosCaja()).toBe(0);
   });
 });

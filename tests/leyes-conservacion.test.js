@@ -1397,4 +1397,121 @@ describe('ley: con el espejo movCaja roto o ausente, tras reparar la caja de pan
     expect(fueraReparado.movCaja).toHaveLength(0);
     expect(saldoCajaDe(fueraReparado)).toBe(1000);
   });
+
+  it('espejo duplicado: se retira todo candidato no elegido (enlazado/derivado/legado)', () => {
+    const F = '2026-01-01T00:00:00.000Z';
+    const gasto = (extra = {}) => ({
+      id: 'g1',
+      fecha: F,
+      monto: 30,
+      concepto: 'luz',
+      categoria: 'servicios',
+      saleDeCaja: true,
+      metodoPago: 'efectivo',
+      ...extra,
+    });
+    const espejoGasto = (id) => ({ id, fecha: F, tipo: 'egreso', monto: 30, concepto: 'Gasto: servicios - luz' });
+
+    // Enlazado + derivado: antes se elegía el enlazado y el derivado
+    // seguía restando en pantalla para siempre (940 en vez de 970).
+    const enlazadoYDerivado = {
+      ...base,
+      gastos: [gasto({ movId: 'mc-viejo' })],
+      movCaja: [espejoGasto('mc-viejo'), espejoGasto('mc-gasto-g1')],
+    };
+    expect(saldoCajaDe(enlazadoYDerivado)).toBe(940);
+    const r1 = afirmarTrasReparar(enlazadoYDerivado);
+    expect(r1.movCaja.map((mv) => mv.id)).toEqual(['mc-viejo']);
+    expect(saldoCajaDe(r1)).toBe(970);
+
+    // Derivado + legado sin enlace: el legado es el duplicado.
+    const derivadoYLegado = {
+      ...base,
+      gastos: [gasto()],
+      movCaja: [espejoGasto('mc-gasto-g1'), espejoGasto('mc-legado')],
+    };
+    const r2 = afirmarTrasReparar(derivadoYLegado);
+    expect(r2.movCaja.map((mv) => mv.id)).toEqual(['mc-gasto-g1']);
+    expect(r2.gastos[0].movId).toBe('mc-gasto-g1');
+    expect(saldoCajaDe(r2)).toBe(970);
+
+    // Enlazado + legado sin enlace, y abono con enlazado + legado.
+    const enlazadoYLegado = {
+      ...base,
+      gastos: [gasto({ movId: 'mc-gasto-g1' })],
+      fiados: [
+        {
+          id: 'f1',
+          ventaId: 'v1',
+          cliente: 'Ana',
+          total: 100,
+          abonado: 40,
+          saldoPendiente: 60,
+          fechaVenta: F,
+          estado: 'pendiente',
+          abonos: [{ id: 'a1', fecha: F, monto: 40, movId: 'mc-a1' }],
+        },
+      ],
+      movCaja: [
+        espejoGasto('mc-gasto-g1'),
+        espejoGasto('mc-legado'),
+        { id: 'mc-a1', fecha: F, tipo: 'ingreso', monto: 40, concepto: 'Abono de fiado: Ana' },
+        { id: 'mc-legado-abono', fecha: F, tipo: 'ingreso', monto: 40, concepto: 'Abono de fiado: Ana' },
+      ],
+    };
+    const r3 = afirmarTrasReparar(enlazadoYLegado);
+    expect(r3.movCaja.map((mv) => mv.id).sort()).toEqual(['mc-a1', 'mc-gasto-g1']);
+    expect(saldoCajaDe(r3)).toBe(1010);
+
+    // Gasto fuera de caja con dos espejos (enlazado + derivado) y un
+    // legado: caen los tres, la caja no se mueve.
+    const fueraConDos = {
+      ...base,
+      gastos: [gasto({ saleDeCaja: false, metodoPago: 'transferencia', movId: 'mc-viejo' })],
+      movCaja: [espejoGasto('mc-viejo'), espejoGasto('mc-gasto-g1'), espejoGasto('mc-legado')],
+    };
+    const r4 = afirmarTrasReparar(fueraConDos);
+    expect(r4.movCaja).toHaveLength(0);
+    expect(r4.gastos[0].movId).toBeNull();
+    expect(saldoCajaDe(r4)).toBe(1000);
+  });
+
+  it('duplicado sin borrar el espejo ajeno legítimo ni el único espejo de otra fuente idéntica', () => {
+    const F = '2026-01-01T00:00:00.000Z';
+    const gasto = (id, extra = {}) => ({
+      id,
+      fecha: F,
+      monto: 30,
+      concepto: 'luz',
+      categoria: 'servicios',
+      saleDeCaja: true,
+      metodoPago: 'efectivo',
+      ...extra,
+    });
+    const espejo = (id) => ({ id, fecha: F, tipo: 'egreso', monto: 30, concepto: 'Gasto: servicios - luz' });
+
+    // Dos gastos idénticos, cada uno con su espejo enlazado, más un
+    // legado sobrante: cae solo el legado, los dos legítimos quedan.
+    const ajenoLegitimo = {
+      ...base,
+      gastos: [gasto('g1', { movId: 'mc-gasto-g1' }), gasto('g2', { movId: 'mc-gasto-g2' })],
+      movCaja: [espejo('mc-gasto-g1'), espejo('mc-gasto-g2'), espejo('mc-legado')],
+    };
+    const r1 = afirmarTrasReparar(ajenoLegitimo);
+    expect(r1.movCaja.map((mv) => mv.id).sort()).toEqual(['mc-gasto-g1', 'mc-gasto-g2']);
+    expect(saldoCajaDe(r1)).toBe(940);
+
+    // g1 ya tiene espejo y g2 (idéntico) solo tiene el legado sin
+    // enlace: el legado se reserva para g2, no se borra como
+    // duplicado de g1.
+    const legadoDeOtro = {
+      ...base,
+      gastos: [gasto('g1', { movId: 'mc-gasto-g1' }), gasto('g2')],
+      movCaja: [espejo('mc-gasto-g1'), espejo('mc-legado')],
+    };
+    const r2 = afirmarTrasReparar(legadoDeOtro);
+    expect(r2.movCaja.map((mv) => mv.id).sort()).toEqual(['mc-gasto-g1', 'mc-legado']);
+    expect(r2.gastos[1].movId).toBe('mc-legado');
+    expect(saldoCajaDe(r2)).toBe(940);
+  });
 });
