@@ -213,6 +213,7 @@ describe('encabezados para TalkBack (5.6)', () => {
     // sin socios (ADR-0016).
     expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
       'Valor de la tienda',
+      'Pronóstico · 7 días',
       'Merma · Gasto · Arqueo',
       'Merma',
       'Últimos ajustes',

@@ -477,7 +477,10 @@ describe('fecha de abono retroactiva (frente 48)', () => {
     const boton = w.findAll('button').find((b) => b.text() === 'Registrar abono');
     await boton.trigger('click');
     await esperar(async () => (await db.fiados.get('f1')).abonos.length === 1);
-    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('Abono de ayer registrado: $300.00'));
+    // El toast llega tras la escritura en BD: esperar la llamada, no solo el abono.
+    await vi.waitFor(() =>
+      expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('Abono de ayer registrado: $300.00'))
+    );
     w.unmount();
   });
 

@@ -212,7 +212,8 @@ describe('VentasView.vue (regresión v-memo expansión)', () => {
     const botones = expand.findAll('button');
     expect(botones.length).toBe(6);
     for (const etiqueta of ['Quitar', 'Devolver', 'Cambiar']) {
-      expect(botones.filter((b) => b.text() === etiqueta)).toHaveLength(2);
+      // Oleada 7.11: iconos en fila; la palabra corta va en title.
+      expect(botones.filter((b) => b.attributes('title') === etiqueta)).toHaveLength(2);
     }
     wrapper.unmount();
   });

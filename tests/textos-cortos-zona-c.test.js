@@ -50,7 +50,8 @@ describe('zona C: rótulos cortos en pantallas diarias', () => {
   });
 
   it('Fiados: WhatsApp y copiar en corto, aria completo', () => {
-    expect(fiados).toContain('> WhatsApp');
+    // Oleada 7.11: icono con la palabra corta en title.
+    expect(fiados).toContain('title="WhatsApp"');
     expect(fiados).toContain(':aria-label="\'Recordar por WhatsApp a \' + f.cliente"');
     expect(fiados).toContain('Sin pendientes. Nacen al cobrar como fiado.');
     expect(fiados).not.toContain('Sin fiados pendientes. Los fiados se crean');
