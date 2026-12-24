@@ -439,7 +439,7 @@
               </td>
               <td>{{ fila.esCantidad ? fila.a : fmt(fila.a) }}</td>
               <td>{{ fila.esCantidad ? fila.b : fmt(fila.b) }}</td>
-              <td :class="fila.diferencia >= 0 ? 'pos' : 'neg'">
+              <td :class="fila.diferencia === 0 ? '' : fila.diferencia > 0 === fila.buenoSiSube ? 'pos' : 'neg'">
                 {{ fila.esCantidad ? (fila.diferencia > 0 ? '+' : '') + fila.diferencia : fmt(fila.diferencia) }}
                 <span v-if="fila.pct !== null">({{ fmtVariacion(fila.pct) }})</span>
               </td>
@@ -619,10 +619,16 @@
           <!-- Balance general (estado de situación) -->
           <h3 class="card-title u-f7513b63">
             <icon name="book" :size="16"></icon>
-            Balance general (estado de situación){{ libro.filtroActivo ? ' — período filtrado' : '' }}
+            {{
+              libro.filtroActivo
+                ? 'Movimientos del período (no es el estado de situación)'
+                : 'Balance general (estado de situación)'
+            }}
           </h3>
           <div v-if="libro.filtroActivo" class="det u-c0a83f6a">
-            Solo incluye los movimientos entre las fechas elegidas; sin filtro, todo el historial.
+            Solo suma los movimientos entre las fechas elegidas, sin los saldos de apertura: caja o inventario pueden
+            salir negativos y el «✓» solo dice que debe y haber coinciden, no que los saldos sean los de hoy. Para el
+            estado de situación real, pulsa «Ver todo el historial».
           </div>
           <div class="u-987eb2a7">
             <table class="cuadre-table">
