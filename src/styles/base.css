@@ -26,7 +26,7 @@
   --ok-d: #16a34a;
   /* Texto en color verde: #16a34a da 3,30:1 sobre blanco (falla AA);
      #15803d da 5,02:1. En oscuro #4ade80 da 8,40:1 sobre la tarjeta. */
-  --ok-txt: #15803d;
+  --ok-txt: #166534;
   --warn: #f59e0b;
   --warn-d: #d97706;
   /* Texto en color aviso: #d97706 da 3,19:1 sobre blanco (falla AA);
