@@ -96,6 +96,9 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     actuales,
     nuevos,
     fechaArchivo: d.fecha || null,
-    tiendaArchivo: (d.cfg && d.cfg.nombre) || '(sin nombre)',
+    // Multi-tienda: el nombre e id de la tienda dueña de la copia; un
+    // respaldo viejo sin identificar es de la principal.
+    tiendaArchivo: d.tiendaNombre || (d.cfg && d.cfg.nombre) || '(sin nombre)',
+    tiendaId: d.tiendaId || 'principal',
   };
 }

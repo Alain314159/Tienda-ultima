@@ -87,6 +87,19 @@ export interface Config {
 export interface Respaldo {
   version: number;
   fecha: string;
+  /**
+   * Tienda a la que pertenece el respaldo (multi-tienda 2026-12-24).
+   * Ausente en respaldos de versiones anteriores: se interpreta como la
+   * tienda principal. Importarlo en otra tienda exige confirmación
+   * explícita; nunca se mezcla en silencio.
+   */
+  tiendaId?: string;
+  /** Nombre de la tienda al exportar, para los avisos de importación. */
+  tiendaNombre?: string;
+  /** Rol de la tienda al exportar (para recrearla al restaurar todas). */
+  tiendaRol?: 'independiente' | 'matriz' | 'sucursal';
+  /** Matriz de la que depende, si es sucursal. */
+  tiendaMatrizId?: string;
   cfg: Config;
   productos: Producto[];
   lotes: Lote[];

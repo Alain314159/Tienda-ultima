@@ -62,6 +62,22 @@ export function validarEsquema(d: Respaldo) {
   if (d.cfg !== undefined && (typeof d.cfg !== 'object' || d.cfg === null || Array.isArray(d.cfg))) {
     errores.push('"cfg" no es un objeto');
   }
+  // Identidad de tienda (multi-tienda): ausente = respaldo viejo de la
+  // principal, válido. Presente pero basura (número, vacío, rol que no
+  // existe) es un archivo editado: se rechaza en vez de adivinar a qué
+  // tienda pertenece la copia.
+  if (d.tiendaId !== undefined && (typeof d.tiendaId !== 'string' || d.tiendaId.trim() === '')) {
+    errores.push('La tienda del respaldo no está bien identificada');
+  }
+  if (d.tiendaNombre !== undefined && typeof d.tiendaNombre !== 'string') {
+    errores.push('El nombre de la tienda del respaldo no es válido');
+  }
+  if (d.tiendaRol !== undefined && !['independiente', 'matriz', 'sucursal'].includes(String(d.tiendaRol))) {
+    errores.push('El rol de la tienda del respaldo no es válido');
+  }
+  if (d.tiendaMatrizId !== undefined && (typeof d.tiendaMatrizId !== 'string' || d.tiendaMatrizId.trim() === '')) {
+    errores.push('La matriz de la tienda del respaldo no está bien identificada');
+  }
   // La cfg se sanea campo a campo al importar (1.2): aquí solo se avisa
   // de lo que se ignorará, sin romper la importación de los datos.
   if (d.cfg !== undefined && typeof d.cfg === 'object' && d.cfg !== null && !Array.isArray(d.cfg)) {
