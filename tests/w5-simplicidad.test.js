@@ -274,7 +274,7 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
   }
 
   async function agregarAlCarrito(w, nombre) {
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue(nombre);
     await flushPromises();
@@ -303,7 +303,7 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
     const w = await montarVentas();
     await agregarAlCarrito(w, 'aceite');
     await clickBoton(w, 'Cobrar venta');
-    expect(w.text()).toContain('Total a pagar');
+    expect(w.text()).toContain('TOTAL $200.00');
 
     // Fiado + nombre nuevo escrito en el propio diálogo: sin botón
     // «+ Crear deudor» (QUITAR 2, 2026-12-22), solo el aviso de que se
@@ -313,8 +313,8 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
     await w.find('#cobro-cliente').setValue('Pedro Nuevo');
     await flushPromises();
     expect(w.text()).not.toContain('+ Crear deudor');
-    expect(w.text()).toContain('se creará al confirmar el pago');
-    await clickBoton(w, 'Confirmar pago');
+    expect(w.text()).toContain('se crea al confirmar.');
+    await clickBoton(w, 'Confirmar');
 
     await esperar(() => useVentasStore().ventas.length === 1);
     const clientes = await db.clientes.toArray();
@@ -345,7 +345,7 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
     await flushPromises();
     await w.find('#cobro-cliente').setValue('maría prueba');
     await flushPromises();
-    await clickBoton(w, 'Confirmar pago');
+    await clickBoton(w, 'Confirmar');
 
     await esperar(() => useVentasStore().ventas.length === 1);
     const clientes = await db.clientes.toArray();
@@ -438,11 +438,11 @@ describe('W5: cierre de día sin empleados — sin teatro de 4 pasos', () => {
   it('sin empleados activos no hay paso de pedir cambios: solo arquear y cerrar', async () => {
     const w = await montarCaja();
     await esperar(() => w.text().includes('Cerrar el día'));
-    expect(w.text()).not.toContain('Pedir cambios pendientes');
+    expect(w.text()).not.toContain('Pedir cambios');
     // Oleada 1 caja: cerrar el día y cerrar el período son tarjetas
     // separadas, sin asistente numerado.
     expect(w.text()).toContain('Cerrar el día');
-    expect(w.text()).toContain('No cierra el período');
+    expect(w.text()).toContain('no cierra el período');
     expect(w.text()).toContain('Cerrar el período');
     expect(w.text()).not.toContain('1 · Arquear la caja');
     expect(w.text()).not.toContain('4 · Cerrar el período');

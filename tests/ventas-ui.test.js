@@ -54,7 +54,7 @@ async function cargarTodo() {
 
 /** Agrega un producto al carrito vía búsqueda + click en el dropdown. */
 async function agregarAlCarrito(w, nombre) {
-  const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+  const input = w.find('input[placeholder="Buscar producto..."]');
   await input.trigger('focus');
   await input.setValue(nombre);
   await flushPromises();
@@ -133,7 +133,7 @@ describe('VentasView: carrito', () => {
     await cargarTodo();
 
     const w = await montar();
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('malta');
     await flushPromises();
@@ -149,13 +149,13 @@ describe('VentasView: carrito', () => {
     await cargarTodo();
 
     const w = await montar();
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
     expect(w.text()).toContain('Agotados');
     expect(w.text()).toContain('· Sin stock');
-    expect(w.text()).toContain('Registrar compra');
+    expect(w.text()).toContain('Comprar «Fantasma»');
     expect(w.findAll('.sin-stock-item').length).toBe(1);
     w.unmount();
   });
@@ -263,7 +263,7 @@ describe('VentasView: carrito', () => {
     expect(useVentasStore().carrito.length).toBe(0);
 
     await agregarAlCarrito(w, 'pan');
-    await clickBoton(w, 'Limpiar carrito');
+    await clickBoton(w, 'Limpiar');
     // «Limpiar carrito» SÍ sigue pidiendo confirmación (2.3).
     expect(useUIStore().confirm.activo).toBe(true);
     useUIStore().okConfirm();
@@ -305,13 +305,13 @@ describe('VentasView: cobro', () => {
     await flushPromises();
 
     await clickBoton(w, 'Cobrar venta');
-    expect(w.text()).toContain('Total a pagar');
+    expect(w.text()).toContain('TOTAL $1,400.00');
     expect(w.text()).toContain('1,400.00');
 
     // Desde MEJORAS 2.2 hay que indicar el dinero recibido antes de
     // confirmar el pago: el chip «Exacto» deja el recibido vacío.
     await clickBoton(w, 'Exacto');
-    await clickBoton(w, 'Confirmar pago');
+    await clickBoton(w, 'Confirmar');
     // Esperar al estado FINAL del flujo, no solo a que la venta
     // exista: el carrito se limpia y el modal se cierra DESPUÉS de
     // que la venta entra al store (flake del 2026-12-01).
@@ -382,7 +382,7 @@ describe('VentasView: cobro', () => {
 
     // Dinero recibido (2.2): sin él «Confirmar pago» no vende.
     await clickBoton(w, 'Exacto');
-    await clickBoton(w, 'Confirmar pago');
+    await clickBoton(w, 'Confirmar');
     await esperar(() => useVentasStore().ventas.length === 1);
     const v = (await db.ventas.toArray())[0];
     expect(v.ganancia).toBe(-40); // 40 - 80
@@ -406,7 +406,7 @@ describe('VentasView: cobro', () => {
     await clickBoton(w, 'Cobrar venta');
 
     // Mostrar calculadora y contar: 2 × $100 + 1 × $500 = 700 para 500
-    await clickBoton(w, 'Mostrar calculadora');
+    await clickBoton(w, 'Billetes');
     const inputs = w.findAll('.denom-row input');
     // denominaciones P1-C [1,5,10,20,50,100,200,500,1000,2000,5000]
     await inputs[5].setValue(2); // 2 × 100
@@ -423,7 +423,7 @@ describe('VentasView: cobro', () => {
     expect(w.text()).toContain('100.00');
 
     // Confirmar pago con falta pide confirmación explícita
-    await clickBoton(w, 'Confirmar pago');
+    await clickBoton(w, 'Confirmar');
     expect(useUIStore().confirm.titulo).toContain('Falta dinero');
     expect(useVentasStore().ventas.length).toBe(0);
     useUIStore().okConfirm();
@@ -688,7 +688,7 @@ describe('VentasView: historial y anulaciones', () => {
 
     await w.find('input[placeholder="Buscar en historial..."]').setValue('zzz');
     await flushPromises();
-    expect(w.text()).toContain('Sin coincidencias en todo el historial.');
+    expect(w.text()).toContain('Sin coincidencias.');
     w.unmount();
   });
 

@@ -230,13 +230,13 @@ describe('3+4. producto corto e Inventario diario', () => {
     await useLotesStore().cargarLotes();
     const w = montar(InventarioView);
     await flushPromises();
-    const menu = w.findAll('details').filter((d) => d.text().includes('Más acciones'))[0];
+    const menu = w.findAll('details').filter((d) => d.text().trim().startsWith('Más'))[0];
     expect(menu.text()).toContain('Exportar CSV');
     expect(menu.text()).toContain('Compartir precios');
     await w.find('.inv-head').trigger('click');
     await flushPromises();
     await w.find('#precio-p1').setValue('130');
-    await boton(w, 'Guardar precio').trigger('click');
+    await boton(w, 'Guardar').trigger('click');
     await esperar(() => useProductosStore().productos[0].precio === 130);
     w.unmount();
   });
@@ -255,7 +255,7 @@ describe('5. Ajustes: Mantenimiento al fondo', () => {
     await w.find('[data-menu="mantenimiento"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(true);
-    expect(w.text()).toContain('Almacenamiento local');
+    expect(w.text()).toContain('Almacenamiento');
     expect(w.text()).toContain('Actualizaciones');
     w.unmount();
   });
@@ -335,9 +335,9 @@ describe('7+8. Compras: repetir y meter dinero', () => {
     expect(w.find('#compra-cantidad').element.value).toBe('2');
     expect(w.find('#compra-costo').element.value).toBe('50');
     await boton(w, 'Registrar compra').trigger('click');
-    await esperar(() => w.text().includes('Añadir inversión ahora'));
+    await esperar(() => w.text().includes('Añadir inversión'));
     expect(w.find('#meter-dinero-monto').element.value).toBe('200'); // cuesta 100 y la caja está en -100 por la compra sembrada
-    await boton(w, 'Añadir inversión ahora').trigger('click');
+    await boton(w, 'Añadir inversión').trigger('click');
     await esperar(() => useCapitalStore().capital.length === 1);
     expect(w.find('#compra-cantidad').element.value).toBe('2');
     await boton(w, 'Registrar compra').trigger('click');
@@ -370,7 +370,7 @@ describe('9. fiado segmentado', () => {
     await useVentasStore().cargarVentas();
     const w = montar(VentasView);
     await flushPromises();
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.setValue('aceite');
     await input.trigger('click');
     await flushPromises();
@@ -388,7 +388,7 @@ describe('9. fiado segmentado', () => {
     await fiado.trigger('click');
     await flushPromises();
     expect(fiado.attributes('aria-pressed')).toBe('true');
-    const venc = w.findAll('details').filter((d) => d.text().includes('vencimiento'))[0];
+    const venc = w.findAll('details').filter((d) => d.text().includes('Vencimiento'))[0];
     expect(venc.element.open).toBe(false);
     w.unmount();
   });

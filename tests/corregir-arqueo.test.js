@@ -623,7 +623,7 @@ describe('CajaView: corregir desde el historial de arqueos', () => {
     await flushPromises();
 
     expect(botones(w, 'Corregir')).toHaveLength(5);
-    const verMas = w.findAll('button').find((b) => b.text().includes('Ver más (2 restantes)'));
+    const verMas = w.findAll('button').find((b) => b.text().includes('Ver más (2)'));
     expect(verMas).toBeTruthy();
     await verMas.trigger('click');
     await flushPromises();

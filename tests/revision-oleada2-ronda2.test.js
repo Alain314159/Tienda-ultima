@@ -302,10 +302,9 @@ describe('P3 inventario todo agotado y recién creado', () => {
     await flushPromises();
     expect(useUIStore().filtroStock).toBe('con-existencia');
     expect(w.text()).not.toContain('Aún no hay productos');
-    expect(w.text()).toContain('No hay productos con existencia');
-    expect(w.text()).toContain('2 productos agotados');
+    expect(w.text()).toContain('Sin existencia · 2 agotados');
 
-    const ver = w.findAll('button').filter((b) => b.text().trim() === 'Ver los agotados')[0];
+    const ver = w.findAll('button').filter((b) => b.text().trim() === 'Ver agotados')[0];
     expect(ver).toBeTruthy();
     await ver.trigger('click');
     await flushPromises();
@@ -327,7 +326,7 @@ describe('P3 inventario todo agotado y recién creado', () => {
     const guardar = w.findAll('button').filter((b) => b.text().trim() === 'Guardar')[0];
     await guardar.trigger('click');
     await vi.waitFor(() => expect(w.text()).toContain('Producto guardado'));
-    const seguir = w.findAll('button').filter((b) => b.text().trim() === 'Seguir en Inventario')[0];
+    const seguir = w.findAll('button').filter((b) => b.text().trim() === 'Inventario')[0];
     await seguir.trigger('click');
     await flushPromises();
     expect(useUIStore().filtroStock).toBe('todos');

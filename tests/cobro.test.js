@@ -191,7 +191,7 @@ describe('procesarVenta: transacción FIFO + persistencia', () => {
       expect.anything(),
       'Deshacer',
       expect.any(Function),
-      8000
+      30000
     );
   });
 
@@ -313,7 +313,7 @@ describe('procesarVenta: transacción FIFO + persistencia', () => {
       expect.anything(),
       'Deshacer',
       expect.any(Function),
-      8000
+      30000
     );
   });
 });

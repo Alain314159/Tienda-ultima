@@ -353,7 +353,7 @@ describe('Ajustes → Tiendas con varias tiendas', () => {
     await flushPromises();
     const boton = w.find('[data-accion="exportar-todas"]');
     expect(boton.exists()).toBe(true);
-    expect(boton.text()).toContain('todas las tiendas');
+    expect(boton.text()).toContain('Copia de todas');
     await boton.trigger('click');
     await flushPromises();
     const backup = useBackupStore();

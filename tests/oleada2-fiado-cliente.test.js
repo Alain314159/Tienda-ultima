@@ -217,7 +217,7 @@ describe('fiar lo que falta (frente 46)', () => {
       expect.anything(),
       'Deshacer',
       expect.any(Function),
-      8000
+      30000
     );
     const texto = generarTextoRecibo({ venta, nombreTienda: 'Tienda', recibido: 700, cliente: 'María' });
     expect(texto).toContain('Recibido: $700.00');

@@ -104,13 +104,13 @@ describe('P1 gasto vinculado a un pasivo', () => {
     expect(await db.retiros.count()).toBe(0);
   });
 
-  it('en el historial de Caja se ve como cuenta por pagar y solo ofrece «Ver en Proveedores»', async () => {
+  it('en el historial de Caja se ve como cuenta por pagar y solo ofrece «Proveedores»', async () => {
     const s = usePasivosStore();
     await s.crearDeudaProveedor({ acreedor: 'Distribuidora Sur', concepto: 'Factura 12', monto: 300 });
     await useGastosStore().cargarGastos();
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    await vi.waitFor(() => expect(w.text()).toContain('Ver en Proveedores'));
+    await vi.waitFor(() => expect(w.text()).toContain('se gestiona en Proveedores'));
     expect(w.text()).toContain('Cuenta por pagar a Distribuidora Sur · aún no sale de caja');
     expect(w.text()).not.toContain('Pagado fuera de caja');
     const botones = w.findAll('button').map((b) => b.attributes('aria-label') || b.text());
@@ -119,11 +119,11 @@ describe('P1 gasto vinculado a un pasivo', () => {
     expect(botones.some((t) => t.startsWith('No era gasto:'))).toBe(false);
     await w
       .findAll('button')
-      .find((b) => b.text() === 'Ver en Proveedores')
+      .find((b) => b.text() === 'Proveedores')
       .trigger('click');
     // Rótulos del cierre del día: por pagar visible y gastos «registrados».
     expect(w.text()).toContain('Por pagar');
-    expect(w.text()).toContain('Gastos de hoy');
+    expect(w.text()).toContain('Gastos hoy');
     w.unmount();
   });
 });
@@ -560,7 +560,7 @@ describe('segunda revisión: gasto huérfano de un pasivo inexistente', () => {
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     await vi.waitFor(() => expect(w.text()).toContain('la cuenta por pagar ya no existe'));
-    expect(w.text()).not.toContain('Ver en Proveedores');
+    expect(w.findAll('button').some((b) => b.text() === 'Proveedores')).toBe(false);
     const botones = w.findAll('button').map((b) => b.attributes('aria-label') || b.text());
     expect(botones.some((t) => t.startsWith('Editar gasto:'))).toBe(true);
     expect(botones.some((t) => t.startsWith('Eliminar gasto:'))).toBe(true);

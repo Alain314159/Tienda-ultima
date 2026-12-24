@@ -118,7 +118,7 @@ describe('P12: descuento por ítem en la venta', () => {
       expect.anything(),
       'Deshacer',
       expect.any(Function),
-      8000
+      30000
     );
   });
 

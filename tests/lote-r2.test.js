@@ -310,7 +310,7 @@ describe('H-E3: useCobro con regeneración fallida', () => {
       expect.anything(),
       'Deshacer',
       expect.any(Function),
-      8000
+      30000
     );
     expect(toastMsg.mock.calls.some((c) => c[1] === TOAST.BAD)).toBe(false);
     expect(ventas.carrito).toHaveLength(0);

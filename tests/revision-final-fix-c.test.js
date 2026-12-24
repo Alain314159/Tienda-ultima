@@ -194,9 +194,9 @@ describe('R3 P2/P3/P10/P6/P7/P9: contraste, base y textos (fuente)', () => {
     expect(app).not.toContain('desde un backup');
     expect(app).toContain('falló');
     expect(app).toContain('están deshabilitadas');
-    expect(leer('src/components/AjustesModal.vue')).toContain('está abierta. Ciérrala');
-    expect(leer('src/views/VentasView.vue')).toContain('Total a pagar');
-    expect(leer('src/views/VentasView.vue')).toContain('Confirmar pago');
+    expect(leer('src/components/AjustesModal.vue')).toContain('Otra pestaña abierta: ciérrala');
+    expect(leer('src/views/VentasView.vue')).toContain('Cobrar venta');
+    expect(leer('src/views/VentasView.vue')).toContain('Confirmar');
     expect(leer('src/views/VentasView.vue')).not.toContain('Total a Pagar');
     expect(leer('src/components/MermaAjuste.vue')).toContain('Registrar ajuste');
     expect(leer('src/components/MermaAjuste.vue')).not.toContain('Registrar Ajuste');
@@ -514,7 +514,7 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     // Dormir de verdad (2026-12-22): el equipo se carga por import()
     // dinámico; se espera a que el asistente lo refleje en vez de un
     // tiempo fijo.
-    await vi.waitFor(() => expect(w.text()).toContain('Pedir cambios pendientes'), {
+    await vi.waitFor(() => expect(w.text()).toContain('Pedir cambios'), {
       timeout: 10000,
       interval: 50,
     });
@@ -522,11 +522,11 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     // Oleada 1 caja: día y período separados; pedir/revisar empleados
     // prepara solo el cierre de período.
     expect(txt).toContain('Cerrar el día');
-    expect(txt).toContain('No cierra el período');
-    expect(txt).toContain('Pedir cambios pendientes');
-    expect(txt).toContain('Revisar lo de hoy');
+    expect(txt).toContain('no cierra el período');
+    expect(txt).toContain('Pedir cambios');
+    expect(txt).toContain('Hoy (empleados)');
     expect(txt).toContain('Cerrar el período');
-    expect(txt).toContain('Cerrar período y empezar nuevo');
+    expect(txt).toContain('Cerrar período');
     expect(txt).toContain('Historial de movimientos');
     expect(txt).not.toContain('Cerrar día');
     w.unmount();
@@ -539,9 +539,9 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     await flushPromises();
     const txt = w.text();
     expect(txt).toContain('Cerrar el día');
-    expect(txt).not.toContain('Pedir cambios pendientes');
+    expect(txt).not.toContain('Pedir cambios');
     expect(txt).toContain('Cerrar el período');
-    expect(txt).toContain('Cerrar período y empezar nuevo');
+    expect(txt).toContain('Cerrar período');
     w.unmount();
   });
 
