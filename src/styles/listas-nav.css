@@ -37,7 +37,9 @@
    etiquetas se cortan («Ini…», «In…») y la barra crece hasta tapar la
    pantalla (128 px a 2x en 390 px). Cada medida lleva tope en px: a
    escala 1 se ve igual que antes y a 2x la etiqueta crece hasta donde
-   cabe («Inventario» entero) sin romper la barra. */
+   cabe («Inventario» entero) sin romper la barra. Densidad
+   2026-12-24: botón de 48 px e icono con tope 23 px, la barra pasa
+   de 66 a ~58 px sin bajar el objetivo de 44 px. */
 .nav {
   position: fixed;
   left: min(0.6rem, 10px);
@@ -51,8 +53,8 @@
     0 4px 12px rgba(15, 23, 42, 0.06);
   border: 1px solid var(--brd);
   display: flex;
-  padding: min(0.3rem, 6px);
-  padding-bottom: calc(min(0.3rem, 6px) + env(safe-area-inset-bottom));
+  padding: min(0.25rem, 5px);
+  padding-bottom: calc(min(0.25rem, 5px) + env(safe-area-inset-bottom));
   backdrop-filter: blur(20px) saturate(180%);
   background-color: rgba(255, 255, 255, 0.88);
 }
@@ -70,12 +72,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   background: none;
   border: none;
   cursor: pointer;
   color: var(--mut);
-  padding: min(0.55rem, 10px) 2px min(0.45rem, 8px);
+  padding: min(0.35rem, 7px) 2px min(0.3rem, 6px);
+  min-height: 48px;
   border-radius: min(0.9rem, 16px);
   font-weight: 700;
   transition: all var(--tr);
@@ -123,8 +126,8 @@
   /* El icono también escala con rem (44 px a 2x): tope para que la
      barra no crezca de alto con la fuente grande. */
   /* !important: AppIcon pone el tamaño en estilo en línea. */
-  width: min(1.375rem, 26px) !important;
-  height: min(1.375rem, 26px) !important;
+  width: min(1.3rem, 23px) !important;
+  height: min(1.3rem, 23px) !important;
   transition: transform var(--tr-bounce);
 }
 .nav button.activo svg {

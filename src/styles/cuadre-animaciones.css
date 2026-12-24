@@ -256,10 +256,10 @@
 /* ============================================ SAFE AREA ============================================ */
 @supports (padding: max(0px)) {
   .header {
-    padding-top: max(min(0.8rem, 12px), env(safe-area-inset-top));
+    padding-top: max(min(0.5rem, 8px), env(safe-area-inset-top));
   }
   main {
-    padding-top: max(0.85rem, env(safe-area-inset-top));
+    padding-top: max(0.65rem, env(safe-area-inset-top));
   }
 }
 

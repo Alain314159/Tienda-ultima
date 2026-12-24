@@ -294,8 +294,11 @@ describe('swipe e ir() con replace entre secciones', () => {
 describe('CSS global #13: nada bajo la barra', () => {
   it('scroll-padding inferior global y hueco de main con área segura; badge definido', () => {
     const base = readFileSync(join(RAIZ, 'src/styles/base.css'), 'utf8');
-    expect(base).toContain('scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom))');
-    expect(base).toContain('padding: 0.85rem 0.8rem calc(6.5rem + env(safe-area-inset-bottom))');
+    // Densidad 2026-12-24: la barra bajó de 66 a ~58 px (botón 48),
+    // así que el hueco que la libra baja en la misma medida; sigue
+    // sobrando sitio sobre la barra (58 + 10 de margen = 68 < 80).
+    expect(base).toContain('scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom))');
+    expect(base).toContain('padding: 0.65rem 0.75rem calc(5rem + env(safe-area-inset-bottom))');
     const nav = readFileSync(join(RAIZ, 'src/styles/listas-nav.css'), 'utf8');
     expect(nav).toContain('.nav button .nav-badge');
   });

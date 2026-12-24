@@ -144,7 +144,7 @@ html {
      inferior al desplazarlo a la vista (foco de teclado, scrollIntoView):
      el área útil de scroll termina por encima de la barra flotante y
      del área segura del teléfono. */
-  scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
 }
 
 /* A-M10: el texto de la app se puede seleccionar y copiar (totales,
@@ -217,6 +217,9 @@ button,
    se ve como antes y a 1,5x/2x el texto crece hasta su tope, la
    cabecera pasa a dos filas (marca + sync / acciones) y nada se
    pierde ni se corta. Los objetivos quedan >= 44 px en toda escala.
+   Densidad 2026-12-24: las dos filas se quedan (la fecha de sync
+   visible y las etiquetas no caben en una a 390 px), pero sin el
+   aire: relleno y hueco al mínimo, 120 -> ~109 px de alto.
    Contraste: los controles llevaban blanco translúcido sobre el
    degradado azul (blanco sobre el tinte resultante: 3,5-3,6:1, falla
    AA); ahora el tinte es oscuro translúcido (5,9:1 sobre el inicio
@@ -228,18 +231,18 @@ button,
   background: linear-gradient(135deg, var(--pri) 0%, var(--pri-d) 100%);
   color: #fff;
   border-radius: 0 0 min(var(--r), 22px) min(var(--r), 22px);
-  padding: min(0.8rem, 12px) min(1.1rem, 16px);
+  padding: min(0.5rem, 8px) min(0.85rem, 14px);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px 12px;
+  gap: 5px 10px;
   box-shadow: var(--sh-pri);
   backdrop-filter: saturate(180%);
 }
 
 .header h1 {
-  font-size: min(1.05rem, 24px);
+  font-size: min(1.02rem, 23px);
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -256,8 +259,8 @@ button,
    que no empujen las etiquetas fuera. !important: AppIcon pone el
    tamaño en estilo en línea (mismo recurso que la barra inferior). */
 .header svg {
-  width: min(1.25rem, 22px) !important;
-  height: min(1.25rem, 22px) !important;
+  width: min(1.2rem, 21px) !important;
+  height: min(1.2rem, 21px) !important;
 }
 
 /* Dos filas llenas en el teléfono, en toda escala: marca/selector +
@@ -324,7 +327,7 @@ button,
   gap: min(0.35rem, 6px);
   /* Como mucho el 58 % de la fila: la fecha envuelve dentro del chip
      antes de comprimir el nombre de la tienda hasta hacerlo ilegible. */
-  max-width: min(58%, 240px);
+  max-width: min(62%, 250px);
   flex: 0 1 auto;
   margin-left: auto;
   min-width: 44px;
@@ -473,7 +476,7 @@ button,
 main {
   /* El hueco inferior deja sitio a la barra flotante más el área segura:
      el último botón de cada pantalla se puede tocar entero (#13). */
-  padding: 0.85rem 0.8rem calc(6.5rem + env(safe-area-inset-bottom));
+  padding: 0.65rem 0.75rem calc(5rem + env(safe-area-inset-bottom));
   max-width: 42rem;
   margin: 0 auto;
   touch-action: pan-y;

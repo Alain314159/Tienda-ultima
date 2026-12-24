@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'dashboard'" class="fade-up">
+  <section v-if="sec === 'dashboard'" class="fade-up inicio">
     <h1 class="view-title">Inicio</h1>
 
     <!-- Puerta del dinero inicial (2026-12-22): primer arranque o caja
@@ -72,7 +72,7 @@
       </button>
     </div>
 
-    <div class="det u-0d0acbe7">Período actual desde {{ fmtFecha(configStore.periodoInicio) }}</div>
+    <div class="det inicio-seccion u-0d0acbe7">Período actual desde {{ fmtFecha(configStore.periodoInicio) }}</div>
     <div class="grid2">
       <div class="stat azul">
         <div class="lbl"><icon name="trend" :size="13" color="#fff"></icon> Ventas</div>
@@ -124,7 +124,7 @@
     </div>
 
     <!-- ACCESOS RÁPIDOS -->
-    <div class="det u-0d0acbe7">Accesos rápidos</div>
+    <div class="det inicio-seccion u-0d0acbe7">Accesos rápidos</div>
     <div class="quick-row u-d7ab3513">
       <button class="btn ok u-86da0a8c" @click="irSeccion('ventas')">
         <icon name="cart" :size="18" color="#fff"></icon> Nueva venta
