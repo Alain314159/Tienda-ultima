@@ -311,3 +311,121 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     expect(ejecutado).toBe(true);
   });
 });
+
+describe('AjustesModal: reactivar un PIN desactivado exige demostrar el anterior', () => {
+  beforeEach(async () => {
+    await limpiarDB();
+    localStorage.clear();
+    setActivePinia(createPinia());
+    await flushPromises();
+  });
+
+  /** PIN guardado (hash) pero desactivado, como queda tras apagarlo. */
+  async function pinDesactivado() {
+    const cfgStore = useConfigStore();
+    await cfgStore.cargarCfg();
+    cfgStore.cfg.pin = '1234';
+    cfgStore.cfg.pinActivo = false;
+    await cfgStore.guardarCfg(); // hashea y persiste desactivado
+    expect(esPinHasheado(cfgStore.cfg.pin)).toBe(true);
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    return cfgStore;
+  }
+
+  it('encender el interruptor pide el PIN anterior; sin demostrarlo sigue desactivado', async () => {
+    const cfgStore = await pinDesactivado();
+    const w = montar();
+    await flushPromises();
+    const sw = interruptorPin(w);
+    expect(sw.element.checked).toBe(false);
+
+    await sw.setValue(true);
+    await flushPromises();
+    const ui = useUIStore();
+    // No revive solo: pide el PIN anterior y nada se persiste encendido.
+    expect(ui.prompt.activo).toBe(true);
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    expect((await db.config.get('cfg'))?.value?.pinActivo).not.toBe(true);
+
+    // PIN incorrecto: sigue desactivado.
+    ui.prompt.value = '9999';
+    ui.okPrompt();
+    const finFallo = Date.now() + 30000;
+    while (Date.now() < finFallo && !localStorage.getItem('tp_pin_bloqueo')) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+
+    // PIN correcto: recién ahí se reactiva el mismo PIN guardado.
+    await interruptorPin(w).setValue(true);
+    await flushPromises();
+    expect(ui.prompt.activo).toBe(true);
+    ui.prompt.value = '1234';
+    ui.okPrompt();
+    const fin = Date.now() + 30000;
+    while (Date.now() < fin && !cfgStore.cfg.pinActivo) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(cfgStore.cfg.pinActivo).toBe(true);
+    expect(await verificarPin('1234', cfgStore.cfg.pin)).toBe(true);
+    w.unmount();
+  }, 60000);
+
+  it('cancelar la reactivación deja el PIN desactivado', async () => {
+    const cfgStore = await pinDesactivado();
+    const w = montar();
+    await flushPromises();
+    await interruptorPin(w).setValue(true);
+    await flushPromises();
+    const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    ui.cancelPrompt();
+    await flushPromises();
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    expect((await db.config.get('cfg'))?.value?.pinActivo).not.toBe(true);
+    w.unmount();
+  }, 60000);
+
+  it('pedirPin con aunqueDesactivado verifica aunque el PIN esté desactivado', async () => {
+    const cfgStore = useConfigStore();
+    await cfgStore.cargarCfg();
+    cfgStore.cfg.pin = '1234'; // legacy en claro: verificación directa
+    cfgStore.cfg.pinActivo = false;
+    const ui = useUIStore();
+
+    // Sin la opción, un PIN desactivado no bloquea las operaciones
+    // sensibles (lo apagó el dueño a sabiendas): comportamiento de siempre.
+    let directo = false;
+    ui.pedirPin(() => {
+      directo = true;
+    });
+    expect(directo).toBe(true);
+    expect(ui.prompt.activo).toBe(false);
+
+    // Con la opción (reactivar/cambiar), sí exige demostrar el anterior.
+    let ejecutado = false;
+    ui.pedirPin(
+      () => {
+        ejecutado = true;
+      },
+      { aunqueDesactivado: true }
+    );
+    expect(ui.prompt.activo).toBe(true);
+    expect(ejecutado).toBe(false);
+    ui.prompt.value = '9999';
+    ui.okPrompt();
+    await flushPromises();
+    expect(ejecutado).toBe(false);
+
+    ui.pedirPin(
+      () => {
+        ejecutado = true;
+      },
+      { aunqueDesactivado: true }
+    );
+    ui.prompt.value = '1234';
+    ui.okPrompt();
+    await flushPromises();
+    expect(ejecutado).toBe(true);
+  });
+});

@@ -745,6 +745,9 @@ export interface MensajeEnlaceParseado {
   hasta?: number;
   n?: number;
   prueba?: string;
+  v?: number;
+  sal?: string;
+  reto?: string;
   [clave: string]: unknown;
 }
 
@@ -763,7 +766,21 @@ const ESQUEMAS_ENLACE: Record<string, z.ZodMiniType> = {
   ack: z.looseObject({ t: z.literal('ack'), n: enteroSobre(0) }),
   fin: z.looseObject({ t: z.literal('fin') }),
   'fin-ok': z.looseObject({ t: z.literal('fin-ok') }),
-  auth: z.looseObject({ t: z.literal('auth'), prueba: textoNoVacio(512) }),
+  // Autenticación mutua v2 (zona D): reto de quien se une y pruebas
+  // HMAC de los dos lados. `v`/`reto` opcionales porque la huella
+  // legacy de un teléfono viejo viaja como `auth` sin ellos.
+  'auth-reto': z.looseObject({
+    t: z.literal('auth-reto'),
+    v: enteroSobre(0),
+    sal: textoNoVacio(128),
+    reto: textoNoVacio(128),
+  }),
+  auth: z.looseObject({
+    t: z.literal('auth'),
+    prueba: textoNoVacio(512),
+    v: opcional(enteroSobre(0)),
+    reto: opcional(textoNoVacio(128)),
+  }),
   'auth-ok': z.looseObject({ t: z.literal('auth-ok') }),
   'auth-no': z.looseObject({ t: z.literal('auth-no') }),
 };
