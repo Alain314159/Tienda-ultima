@@ -149,6 +149,10 @@
  * remota/respaldo reescrita parse-una-vez) y eso absorbe el diario
  * de idempotencia (+7), dinero, parches y la reparación de espejos.
  * Trinquete: presupuesto 1.640 → 1.600 KiB (medido + ~2,5 KiB).
+ * OTA datos móviles/urgente + pull que sincroniza (2026-12-23):
+ * 1.603,01 KiB en CI; entra en arranque (comprobación al abrir/
+ * primer plano/sincronizar), no puede salir del precache.
+ * Presupuesto 1.600 → 1.606 KiB (medido + ~3 KiB).
  *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
@@ -161,7 +165,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1600;
+export const PRESUPUESTO_PRECACHE_KIB = 1606;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
