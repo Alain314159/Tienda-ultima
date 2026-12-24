@@ -5,6 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Cierre } from '../types';
+import { diferenciaCobroDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -109,7 +110,10 @@ export const useCierresStore = defineStore('cierres', () => {
    * Ganancia neta del período actual.
    * UNA SOLA REGLA (lote C1/E10), coherente con el resultado del
    * balance general del libro diario: bruta − gastos − mermas +
-   * sobrantes de inventario + ajustes de arqueo. Los retiros de
+   * sobrantes de inventario + ajustes de arqueo − diferencias de
+   * cobro (falta confirmada, Ajustes de caja en el libro; sin
+   * restarlas la ganancia disponible incluía dinero que no entró).
+   * Los retiros de
    * ganancia NO se restan aquí: son distribuciones del beneficio (no
    * gastos) y ya los descuenta gananciaDisponible en useCapitalStore;
    * restarlos aquí sería doble conteo.
@@ -124,7 +128,8 @@ export const useCierresStore = defineStore('cierres', () => {
     // Mérmas del período (ajustes de salida valorados a costo)
     const mermas = useAjustesStore().mermasPeriodo;
 
-    return m(bruta - gastos - mermas + sobrantesPeriodo.value + ajustesArqueoPeriodo.value);
+    const diferencias = useVentasStore().diferenciasCobroPeriodo;
+    return m(bruta - gastos - mermas + sobrantesPeriodo.value + ajustesArqueoPeriodo.value - diferencias);
   });
 
   /**
@@ -434,6 +439,7 @@ export const useCierresStore = defineStore('cierres', () => {
     mermas: number;
     sobrantes: number;
     ajustesArqueo: number;
+    diferenciasCobro: number;
     ganancia: number;
   }
 
@@ -480,6 +486,7 @@ export const useCierresStore = defineStore('cierres', () => {
         .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
         .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
     );
+    const totDiferencias = m(ventasRango.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
     return {
       periodoInicio: ini,
       ventas: totVentas,
@@ -491,7 +498,8 @@ export const useCierresStore = defineStore('cierres', () => {
       mermas: totMermas,
       sobrantes: totSobrantes,
       ajustesArqueo: totAjustesArqueo,
-      ganancia: m(bruta - totGastos - totMermas + totSobrantes + totAjustesArqueo),
+      diferenciasCobro: totDiferencias,
+      ganancia: m(bruta - totGastos - totMermas + totSobrantes + totAjustesArqueo - totDiferencias),
       ventasRangoIds: ventasRango.map((v) => v.id),
     };
   }

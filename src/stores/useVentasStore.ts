@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones } from '../types';
-import { itemsVenta, precioConDescuento } from '../types';
+import { itemsVenta, precioConDescuento, diferenciaCobroDeVenta } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
@@ -271,6 +271,22 @@ export const useVentasStore = defineStore('ventas', () => {
       if (agregadosArranque.value) return 0;
     }
     return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.ganancia), 0));
+  });
+
+  /**
+   * Diferencias de cobro del período (falta confirmada: se recibió
+   * menos que el total). Es pérdida del período —el libro la asienta
+   * en Ajustes de caja contra Ingresos— y la ganancia neta la resta:
+   * sin esto, la ganancia disponible prometía como retirable/
+   * capitalizable un dinero que nunca entró (integración cobro×capital).
+   */
+  const diferenciasCobroPeriodo = computed(() => {
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente(useConfigStore().periodoInicio);
+      if (a) return a.ventas.diferenciasCobroPeriodo ?? 0;
+      if (agregadosArranque.value) return 0;
+    }
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
   });
 
   /**
@@ -817,6 +833,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasTotal,
     ventasEfectivoTotal,
     gananciaBrutaPeriodo,
+    diferenciasCobroPeriodo,
     agregarCarrito,
     agregarVentaRapida,
     cambiarCant,

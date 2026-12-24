@@ -21,6 +21,8 @@ import { useUIStore } from '../src/stores/useUIStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
+import { useCierresStore } from '../src/stores/useCierresStore';
+import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { ventasEfectivo, saldoCajaDe } from '../src/services/saldoCaja';
 import { generarAsientos, CUENTAS } from '../src/services/libroDiarioGeneracion';
 
@@ -143,6 +145,25 @@ describe('falta confirmada: caja suma lo que entró, diferencia registrada', () 
     expect(venta.total).toBe(30);
     expect(venta.recibido).toBe(20);
     expect(ventasEfectivo([venta])).toBe(20);
+  });
+
+  it('la diferencia descuenta la ganancia neta y lo capitalizable (integración cobro×capital)', async () => {
+    await semillar();
+    const { iniciarCobro, confirmarPago, cobroModal } = useCobro();
+    iniciarCobro();
+    cobroModal.recibido = '20';
+    confirmarPago();
+    const ui = useUIStore();
+    ui.confirm.onOk?.();
+    await esperar(() => useVentasStore().ventas.length === 1 && ui.cobroAbierto === false);
+    // Ganancia bruta 10 (30 − costo 20) menos diferencia 10: resultado 0,
+    // como el libro (Ajustes de caja contra Ingresos). Antes la ganancia
+    // disponible prometía esos 10 como retirables/capitalizables aunque
+    // nunca entraron a caja.
+    expect(useVentasStore().diferenciasCobroPeriodo).toBe(10);
+    expect(useCierresStore().gananciaNetaPeriodo).toBe(0);
+    expect(useCapitalStore().gananciaSinRetirar).toBe(0);
+    expect(useCapitalStore().gananciaCapitalizable).toBe(0);
   });
 });
 

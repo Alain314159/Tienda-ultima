@@ -31,7 +31,7 @@
 import { ref } from 'vue';
 import { db } from '../db';
 import type { Cierre, Venta } from '../types';
-import { esCapitalInicial, metodoPagoDeVenta, efectivoDeVenta } from '../types';
+import { esCapitalInicial, metodoPagoDeVenta, efectivoDeVenta, diferenciaCobroDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import {
   crearEnPeriodo,
@@ -56,6 +56,7 @@ export interface AgregadosArranque {
     efectivoTotal: number;
     periodo: number;
     gananciaBrutaPeriodo: number;
+    diferenciasCobroPeriodo: number;
     enConflicto: Venta[];
     /** Series de los gráficos del Dashboard (mismos buckets que useGraficos). */
     series: Record<'dia' | 'semana' | 'mes', { v: number; g: number }[]>;
@@ -154,6 +155,7 @@ export async function calcularAgregadosArranque(
       efectivoTotal: 0,
       periodo: 0,
       gananciaBrutaPeriodo: 0,
+      diferenciasCobroPeriodo: 0,
       enConflicto: [],
       series: { dia: [], semana: [], mes: [] },
       top: { semana: { vendidos: [], margen: [] }, mes: { vendidos: [], margen: [] } },
@@ -193,6 +195,7 @@ export async function calcularAgregadosArranque(
       if (cuentaEnPeriodoActual(v, periodoInicio)) {
         a.ventas.periodo += n(v.total);
         a.ventas.gananciaBrutaPeriodo += n(v.ganancia);
+        a.ventas.diferenciasCobroPeriodo += diferenciaCobroDeVenta(v);
       }
       const f = fechaMs(v.fecha);
       for (const { rangos } of limites) {
@@ -229,6 +232,7 @@ export async function calcularAgregadosArranque(
   a.ventas.efectivoTotal = m(a.ventas.efectivoTotal);
   a.ventas.periodo = m(a.ventas.periodo);
   a.ventas.gananciaBrutaPeriodo = m(a.ventas.gananciaBrutaPeriodo);
+  a.ventas.diferenciasCobroPeriodo = m(a.ventas.diferenciasCobroPeriodo);
 
   await intentar('compras', () =>
     db.compras.each((c) => {
