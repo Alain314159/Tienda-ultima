@@ -10,3 +10,6 @@
 @import './styles/historial-stock.css';
 @import './styles/onboarding-paneles.css';
 @import './styles/utilidades.css';
+/* Densidad de Inicio (2026-12-24): va al final a propósito, sus
+   reglas acotadas a .inicio pisan las utilidades u-* de esa vista. */
+@import './styles/inicio.css';

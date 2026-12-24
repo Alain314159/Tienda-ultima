@@ -1,0 +1,147 @@
+/* Densidad de Inicio (orden de Alain 2026-12-24): mismo diseño
+   anterior (balance azul grande con sacos, tarjetas de color del
+   período, tabla de Hoy, accesos de color, avisos), pero sin el
+   aire que lo hacía enorme: a 390 px el balance medía 266 px, cada
+   tarjeta del período 95 px y la tabla de Hoy 278 px, y Hoy ni se
+   veía sin bajar. Todo va acotado a .inicio: .balance/.stat/.card/
+   .row/.btn se usan en el resto de pantallas y ahí no se toca nada.
+   Los rellenos y las cifras de exhibición llevan tope en px con
+   min(rem, px), como la cabecera y la barra inferior: a fuente 2x
+   el texto de lectura sigue creciendo, pero el relleno y la cifra
+   grande no se duplican ni empujan nada fuera. Los objetivos
+   tocables quedan >= 44 px (accesos 48 px: grandes, no enormes). */
+
+.inicio .view-title {
+  font-size: 1.12rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Rótulos de sección («Período actual…», «Accesos rápidos»): .det
+   suelto heredaba 1rem y parecía un párrafo más. */
+.inicio .inicio-seccion {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--mut);
+  margin-top: 0.6rem;
+  margin-bottom: 0.35rem;
+}
+
+/* ---- Balance con sacos ---- */
+.inicio .balance {
+  padding: min(0.95rem, 16px) min(1rem, 18px);
+  margin-bottom: 0.6rem;
+}
+.inicio .balance .lbl {
+  margin-bottom: 0.1rem;
+}
+.inicio .balance .val {
+  font-size: min(1.8rem, 46px);
+  margin: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.inicio .balance .sub {
+  font-size: 0.84rem;
+}
+.inicio .balance .sacos {
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+.inicio .balance .saco {
+  padding: min(0.5rem, 10px) min(0.35rem, 8px);
+  min-height: 52px;
+}
+.inicio .balance .saco .saco-lbl {
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+.inicio .balance .saco .saco-val {
+  font-size: min(1.15rem, 29px);
+  line-height: 1.2;
+}
+
+/* ---- Alertas de stock ---- */
+.inicio .alert-box-stock {
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+}
+.inicio .alert-chip {
+  min-height: 44px;
+  padding: min(0.45rem, 9px) min(0.7rem, 14px);
+}
+.inicio .alert-chip b {
+  font-size: 1rem;
+}
+
+/* ---- Tarjetas del período ---- */
+.inicio .grid2 {
+  gap: 0.5rem;
+}
+.inicio .stat {
+  padding: min(0.7rem, 13px) min(0.55rem, 11px);
+}
+.inicio .stat .lbl {
+  margin-bottom: 0.15rem;
+}
+.inicio .stat .val {
+  font-size: min(1.25rem, 31px);
+  line-height: 1.2;
+}
+
+/* ---- Tarjetas de Hoy y Avisos (y la puerta del dinero inicial) ---- */
+.inicio .card {
+  padding: min(0.85rem, 15px) min(0.95rem, 17px);
+  margin-bottom: 0.6rem;
+}
+.inicio .card-title {
+  font-size: 0.96rem;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+.inicio .card-title svg,
+.inicio .card-title .icon-wrap {
+  padding: 0.25rem;
+}
+.inicio .row {
+  padding: min(0.4rem, 9px) 0;
+}
+.inicio .row b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.inicio .card .btn {
+  min-height: 48px;
+  padding: min(0.65rem, 12px);
+  margin-bottom: 0.45rem;
+}
+.inicio .card .btn:last-child {
+  margin-bottom: 0;
+}
+.inicio .rec-row {
+  padding: min(0.4rem, 9px) 0;
+  min-height: 44px;
+}
+
+/* ---- Accesos rápidos: grandes (48 px), no enormes ---- */
+.inicio .quick-row {
+  gap: 0.45rem;
+}
+.inicio .quick-row .btn {
+  min-height: 48px;
+  padding: min(0.55rem, 11px) min(0.65rem, 13px);
+}
+
+/* El modo compacto sigue siendo más compacto que el normal nuevo. */
+[data-compact='1'] .inicio .balance .val {
+  font-size: min(1.55rem, 40px);
+}
+[data-compact='1'] .inicio .stat {
+  padding: min(0.55rem, 11px) min(0.45rem, 9px);
+}
+[data-compact='1'] .inicio .stat .val {
+  font-size: min(1.08rem, 27px);
+}
+[data-compact='1'] .inicio .card {
+  padding: min(0.7rem, 13px) min(0.8rem, 15px);
+  margin-bottom: 0.5rem;
+}

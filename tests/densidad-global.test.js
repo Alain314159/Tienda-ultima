@@ -53,15 +53,15 @@ describe('densidad global: escala única en tokens', () => {
     }
   });
 
-  it('cabecera de fuente grande intacta: topes en px y objetivos de 44 px', () => {
+  it('cabecera de fuente grande: topes en px de Inicio (109 px) y objetivos de 44 px', () => {
     const base = css('base.css');
-    expect(base).toContain('font-size: min(1.05rem, 24px)');
+    expect(base).toContain('font-size: min(1.02rem, 23px)');
     expect(base).toContain('min-height: 44px');
     expect(base).toContain('@media (max-width: 359px)');
   });
 
-  it('barra inferior más baja pero con botón de 44 px mínimo', () => {
+  it('barra inferior de 58 px con botón de 48 px (valores de Inicio)', () => {
     const nav = css('listas-nav.css');
-    expect(nav).toContain('min-height: 44px;\n  padding: min(0.4rem, 7px) 2px min(0.35rem, 6px)');
+    expect(nav).toContain('padding: min(0.35rem, 7px) 2px min(0.3rem, 6px);\n  min-height: 48px');
   });
 });

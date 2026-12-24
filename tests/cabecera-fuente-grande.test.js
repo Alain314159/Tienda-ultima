@@ -33,10 +33,11 @@ describe('cabecera con fuente grande (1x/1,5x/2x)', () => {
 
   it('las medidas de cromo llevan tope en px (no escalan enteras con rem)', () => {
     expect(cabecera).toContain('margin: 0 min(0.6rem, 10px)');
-    expect(cabecera).toContain('padding: min(0.65rem, 10px) min(0.9rem, 14px)');
-    expect(cabecera).toContain('font-size: min(1.05rem, 24px)');
+    // Densidad 2026-12-24: mismo tope en px, menos aire (120 -> 109 px).
+    expect(cabecera).toContain('padding: min(0.5rem, 8px) min(0.85rem, 14px)');
+    expect(cabecera).toContain('font-size: min(1.02rem, 23px)');
     expect(cabecera).toContain('font-size: min(0.75rem, 15px)');
-    expect(cabecera).toContain('width: min(1.25rem, 22px) !important');
+    expect(cabecera).toContain('width: min(1.2rem, 21px) !important');
   });
 
   it('todos los objetivos de la cabecera miden al menos 44 px', () => {
@@ -54,7 +55,7 @@ describe('cabecera con fuente grande (1x/1,5x/2x)', () => {
   it('el nombre de tienda y la fecha de sync envuelven, no se cortan', () => {
     expect(cabecera).toMatch(/\.selector-tiendas-nombre \{[^}]*overflow-wrap: anywhere/s);
     expect(cabecera).not.toMatch(/\.selector-tiendas-nombre \{[^}]*text-overflow: ellipsis/s);
-    expect(cabecera).toMatch(/\.sync-ind \{[^}]*max-width: min\(58%, 240px\)/s);
+    expect(cabecera).toMatch(/\.sync-ind \{[^}]*max-width: min\(62%, 250px\)/s);
     expect(cabecera).toMatch(/\.sync-txt \{[^}]*overflow-wrap: anywhere/s);
   });
 });
