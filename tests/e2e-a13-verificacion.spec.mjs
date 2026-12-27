@@ -243,7 +243,7 @@ try {
   await esperar(800);
   await clickVisible(emp, 'button:has-text("Cobrar venta")');
   await esperar(1200);
-  await emp.fill('#cobro-recibido', '100');
+  // Cobro 7.12.1: sin contar billetes = pago exacto.
   await esperar(500);
   await clickVisible(emp, '.modal-box button:text-is("Confirmar")');
   await esperar(2500);

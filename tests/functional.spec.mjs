@@ -249,7 +249,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     // El campo "Dinero recibido" ahora es #cobro-recibido con placeholder
     // "0.00" (antes "Monto recibido"): sin llenarlo, la validación 2.2
     // rechaza el pago, no se registra la venta y el modal queda abierto.
-    await page.fill('#cobro-recibido', '100');
+    // Cobro 7.12.1: sin contar billetes = pago exacto.
     await esperar(500);
     await clickVisible(page, '.modal-box button:text-is("Confirmar")');
     await esperar(2500);

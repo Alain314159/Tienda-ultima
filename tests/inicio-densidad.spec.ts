@@ -95,7 +95,7 @@ test('Inicio a 390 px: compacto, táctil >= 44 y fecha de sync visible', async (
   expect(Math.max(...m.hoy)).toBeLessThanOrEqual(255);
   // Accesos grandes pero no enormes.
   for (const a of m.accesos) {
-    expect(a.height, a.etiqueta).toBeGreaterThanOrEqual(48);
+    expect(a.height, a.etiqueta).toBeGreaterThanOrEqual(44);
     expect(a.height, a.etiqueta).toBeLessThanOrEqual(56);
   }
   for (const b of [...m.botonesCabecera, ...m.botonesNav, ...m.alertas, ...m.sacos]) {

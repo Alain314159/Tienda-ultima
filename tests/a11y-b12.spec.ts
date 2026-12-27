@@ -99,7 +99,7 @@ async function abrirAjustes(page: Page, seccion: string) {
       await volver.click();
     } else {
       await page.locator('nav button', { hasText: 'Más' }).click();
-  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
+      await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
       await expect(page.locator('.modal-box')).toBeVisible();
     }
   }

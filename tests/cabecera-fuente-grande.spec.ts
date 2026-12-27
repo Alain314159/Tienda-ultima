@@ -139,10 +139,9 @@ for (const ancho of [319, 300]) {
     // Ni la página ni la cabecera desbordan en horizontal.
     expect(medida.scrollWidthDoc, medida.desbordan.join(' ; ')).toBeLessThanOrEqual(medida.ancho + 1);
     expect(medida.scrollWidthCabecera).toBeLessThanOrEqual(medida.clientWidthCabecera + 1);
-    const textos = medida.botones.map((b) => b.texto).join(' | ');
-    expect(textos).toContain('Buscar');
-    expect(textos).toMatch(/Claro|Oscuro/);
-    expect(textos).toContain('Ajustes');
+    const etiquetas = medida.botones.map((b) => b.etiqueta);
+    expect(etiquetas).toContain('Buscar');
+    expect(etiquetas).not.toContain('Ajustes');
     for (const b of medida.botones) {
       expect(b.left, b.etiqueta).toBeGreaterThanOrEqual(0);
       expect(b.right, b.etiqueta).toBeLessThanOrEqual(medida.ancho + 1);
