@@ -9,7 +9,7 @@
       :aria-current="sec === 'dashboard' ? 'page' : undefined"
       @click="$emit('ir', 'dashboard')"
     >
-      <icon name="home" :size="22" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
+      <icon name="home" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Inicio</span>
       <span v-if="anomaliasCriticas > 0" class="nav-dot"></span>
     </button>
@@ -18,7 +18,7 @@
       :aria-current="sec === 'ventas' ? 'page' : undefined"
       @click="$emit('ir', 'ventas')"
     >
-      <icon name="cart" :size="22" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
+      <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Ventas</span>
     </button>
     <!-- Oleada 1 (frente 25, pieza D): Fiados entra en la barra (se usa
@@ -32,7 +32,7 @@
       :aria-label="fiadosVencidos > 0 ? 'Fiados, ' + fiadosVencidos + ' vencidos' : 'Fiados'"
       @click="$emit('ir', 'fiados')"
     >
-      <icon name="credit-card" :size="22" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
+      <icon name="credit-card" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Fiados</span>
       <span v-if="fiadosVencidos > 0" class="nav-badge" aria-hidden="true">{{
         fiadosVencidos > 9 ? '9+' : fiadosVencidos
@@ -44,7 +44,7 @@
       :aria-current="sec === 'inventario' ? 'page' : undefined"
       @click="$emit('ir', 'inventario')"
     >
-      <icon name="package" :size="22" :color="sec === 'inventario' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
+      <icon name="package" :size="18" :color="sec === 'inventario' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Inventario</span>
     </button>
     <!-- R3 P4: el botón «Más» anuncia que abre un menú (aria-haspopup +
@@ -59,7 +59,7 @@
       :aria-label="conflictos > 0 ? 'Más opciones, ' + conflictos + ' ventas en conflicto' : 'Más opciones'"
       @click="$emit('toggle-mas')"
     >
-      <icon name="menu" :size="22" :color="masSeccionActiva ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
+      <icon name="menu" :size="18" :color="masSeccionActiva ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Más</span>
       <span v-if="conflictos > 0" class="nav-badge" aria-hidden="true">{{ conflictos > 9 ? '9+' : conflictos }}</span>
     </button>

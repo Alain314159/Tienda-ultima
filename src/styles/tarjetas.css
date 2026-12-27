@@ -9,7 +9,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
   color: #fff;
   border-radius: var(--r);
-  padding: 1.05rem 0.95rem;
+  padding: 0.8rem 0.8rem;
   text-align: center;
   margin-bottom: var(--mb-card);
   position: relative;
@@ -38,7 +38,7 @@
      empujaba la segunda columna fuera de la pantalla estrecha. */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem;
-  margin-top: 0.65rem;
+  margin-top: 0.45rem;
 }
 .balance .saco {
   background: rgba(255, 255, 255, 0.16);
@@ -46,7 +46,7 @@
   border-radius: var(--r-sm);
   color: #fff;
   font: inherit;
-  padding: 0.5rem 0.35rem;
+  padding: 0.4rem 0.3rem;
   min-height: var(--ctl-h);
   cursor: pointer;
   min-width: 0;
@@ -68,7 +68,7 @@
 }
 .balance .saco .saco-val {
   display: block;
-  font-size: 1.3rem;
+  font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -93,6 +93,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.neg {
+  /* BUG-01 real: .neg (avisos-filas, importado después) pintaba el
+     texto rojo oscuro sobre el degradado rojo. */
+  color: #fff;
   background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
   box-shadow:
     0 8px 24px -6px rgba(15, 23, 42, 0.28),
@@ -112,7 +115,7 @@
 }
 
 .balance .val {
-  font-size: 2rem;
+  font-size: 1.7rem;
   font-weight: 800;
   margin: 0.15rem 0;
   letter-spacing: -0.03em;
@@ -137,7 +140,7 @@
   min-width: 0;
   background: var(--card);
   border-radius: var(--r-md);
-  padding: 0.8rem 0.55rem;
+  padding: 0.6rem 0.45rem;
   text-align: center;
   box-shadow: var(--sh-sm);
   border: 1px solid var(--brd);
@@ -166,7 +169,7 @@
 
 .stat .val {
   overflow-wrap: anywhere;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -266,12 +269,12 @@
 }
 
 /* ============================================ FORMS ============================================ */
-input,
+input:not([type='checkbox']):not([type='radio']),
 select,
 textarea {
   width: 100%;
   min-height: var(--ctl-h);
-  padding: 0.58rem 0.8rem;
+  padding: 0.5rem 0.7rem;
   border: 1.5px solid var(--brd);
   border-radius: var(--r-sm);
   background: var(--card);
@@ -287,7 +290,7 @@ textarea {
   margin-bottom: var(--ctl-mb);
 }
 
-input:focus,
+input:not([type='checkbox']):not([type='radio']):focus,
 select:focus,
 textarea:focus {
   border-color: var(--pri);
@@ -351,7 +354,7 @@ textarea::placeholder {
   flex-wrap: wrap;
   width: 100%;
   min-height: var(--ctl-h);
-  padding: 0.62rem 0.9rem;
+  padding: 0.5rem 0.75rem;
   line-height: 1.25;
   border: none;
   border-radius: var(--r-sm);
@@ -412,4 +415,25 @@ textarea::placeholder {
 }
 .btn.ghost:active {
   background: var(--bg-2);
+}
+
+/* BUG-02 (PDF Gemini 2026-12-27): checkbox/radio no heredan ancho ni
+   altura de campo de texto; tamaño fijo alineado con su etiqueta. */
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: var(--pri);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.balance .lbl,
+.balance .val,
+.balance .sub {
+  color: inherit;
 }

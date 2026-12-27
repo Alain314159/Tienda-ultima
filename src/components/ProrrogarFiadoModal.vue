@@ -7,7 +7,7 @@
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title">
-          <icon name="calendar" :size="20"></icon>
+          <icon name="calendar" :size="16"></icon>
           {{ fiado?.fechaVencimiento ? 'Prorrogar vencimiento' : 'Poner fecha de vencimiento' }}
         </DialogTitle>
         <DialogDescription as="p" class="texto-09 u-42a53c7d">

@@ -308,9 +308,7 @@ describe('VentasView: cobro', () => {
     expect(w.text()).toContain('TOTAL $1,400.00');
     expect(w.text()).toContain('1,400.00');
 
-    // Desde MEJORAS 2.2 hay que indicar el dinero recibido antes de
-    // confirmar el pago: el chip «Exacto» deja el recibido vacío.
-    await clickBoton(w, 'Exacto');
+    // Sin contar billetes = exacto (Alain 2026-12-27).
     await clickBoton(w, 'Confirmar');
     // Esperar al estado FINAL del flujo, no solo a que la venta
     // exista: el carrito se limpia y el modal se cierra DESPUÉS de
@@ -380,8 +378,7 @@ describe('VentasView: cobro', () => {
     await flushPromises();
     expect(useUIStore().cobroAbierto).toBe(true);
 
-    // Dinero recibido (2.2): sin él «Confirmar pago» no vende.
-    await clickBoton(w, 'Exacto');
+    // Sin contar billetes = exacto (Alain 2026-12-27).
     await clickBoton(w, 'Confirmar');
     await esperar(() => useVentasStore().ventas.length === 1);
     const v = (await db.ventas.toArray())[0];
@@ -392,7 +389,6 @@ describe('VentasView: cobro', () => {
   it('calculadora de billetes: contado, falta, vuelto y confirmación con falta', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     vi.spyOn(toast, 'error').mockImplementation(() => {});
-    useConfigStore().cfg.calcBilletesActiva = true;
     await sembrarProducto({ id: 'p1', nombre: 'Pan', precio: 250 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10, costo: 100 });
     await cargarTodo();
@@ -405,15 +401,14 @@ describe('VentasView: cobro', () => {
     await flushPromises();
     await clickBoton(w, 'Cobrar venta');
 
-    // Mostrar calculadora y contar: 2 × $100 + 1 × $500 = 700 para 500
-    await clickBoton(w, 'Billetes');
+    // Contar billetes siempre visible: 2 × $100 + 1 × $500 = 700 para 500
     const inputs = w.findAll('.denom-row input');
     // denominaciones P1-C [1,5,10,20,50,100,200,500,1000,2000,5000]
     await inputs[5].setValue(2); // 2 × 100
     await inputs[7].setValue(1); // 1 × 500
     await flushPromises();
     expect(w.text()).toContain('700.00'); // total contado
-    expect(w.text()).toContain('Vuelto');
+    expect(w.text()).toContain('Devolver');
     expect(w.text()).toContain('200.00');
 
     // Ahora contar de menos: quitar el de 500 → falta

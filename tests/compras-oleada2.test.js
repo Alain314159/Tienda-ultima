@@ -117,7 +117,7 @@ describe('precarga de la última compra (frente 13)', () => {
     await seleccionar(w, 'aceite');
     expect(w.find('#compra-cantidad').element.value).toBe('10');
     expect(w.find('#compra-costo').element.value).toBe('50');
-    expect(w.text()).toContain('Última compra: 10 × $50.00');
+    expect(w.text()).toContain('Última compra: 10 × $50.00 c/u = $500.00');
     expect(w.text()).toContain('Revisa cantidad y costo.');
     // Nada escrito: sigue habiendo una sola compra y un solo lote.
     expect(await db.compras.count()).toBe(1);

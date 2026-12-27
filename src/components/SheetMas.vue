@@ -23,14 +23,14 @@
                escondida. Clientes vuelve a la hoja (2 toques; el enlace
                desde Fiados se queda). -->
           <button class="sheet-btn" :class="{ activo: sec === 'compras' }" @click="$emit('ir', 'compras')">
-            <icon name="bag" :size="22"></icon>Compras
+            <icon name="bag" :size="18"></icon>Compras
           </button>
           <button
             class="sheet-btn"
             :class="{ activo: sec === 'clientes' || sec === 'clientes-detalle' }"
             @click="$emit('ir', 'clientes')"
           >
-            <icon name="users" :size="22"></icon>Clientes
+            <icon name="users" :size="18"></icon>Clientes
           </button>
           <!-- Lote A4: Equipo, solo el jefe (el guard bloquea /equipo en modo empleado).
                ADR-0015: oculto con las cuentas desactivadas. -->
@@ -40,7 +40,7 @@
             :class="{ activo: sec === 'equipo' }"
             @click="$emit('ir', 'equipo')"
           >
-            <icon name="user-cog" :size="22"></icon>Equipo
+            <icon name="user-cog" :size="18"></icon>Equipo
           </button>
           <!-- R8: «La tienda ahora mismo» fuera del menú Más no se
                encontraba: ahora tiene entrada visible (con indicador
@@ -53,7 +53,7 @@
             :class="{ activo: sec === 'tienda-ahora' }"
             @click="$emit('ir', 'tienda-ahora')"
           >
-            <icon name="activity" :size="22"></icon>La tienda ahora mismo
+            <icon name="activity" :size="18"></icon>La tienda ahora mismo
             <span v-if="conflictos > 0" class="badge out">{{ conflictos }}</span>
           </button>
           <!-- Oleada 1, punto 3: con las cuentas desactivadas los
@@ -67,7 +67,7 @@
             :class="{ activo: sec === 'ventas-conflicto' }"
             @click="$emit('ir', 'ventas-conflicto')"
           >
-            <icon name="alert" :size="22"></icon>Ventas en conflicto
+            <icon name="alert" :size="18"></icon>Ventas en conflicto
             <span class="badge out">{{ conflictos }}</span>
           </button>
         </div>
@@ -78,13 +78,13 @@
         <div class="sheet-group">Finanzas</div>
         <div class="sheet-grid">
           <button class="sheet-btn" :class="{ activo: sec === 'caja' }" @click="$emit('ir', 'caja')">
-            <icon name="wallet" :size="22"></icon>Caja
+            <icon name="wallet" :size="18"></icon>Caja
           </button>
           <button class="sheet-btn" :class="{ activo: sec === 'resumenes' }" @click="$emit('ir', 'resumenes')">
-            <icon name="chart" :size="22"></icon>Resúmenes
+            <icon name="chart" :size="18"></icon>Resúmenes
           </button>
           <button class="sheet-btn" :class="{ activo: sec === 'proveedores' }" @click="$emit('ir', 'proveedores')">
-            <icon name="receipt" :size="22"></icon>Proveedores y gastos fijos
+            <icon name="receipt" :size="18"></icon>Proveedores y gastos fijos
           </button>
           <!-- ADR-0015: oculto con las cuentas desactivadas. -->
           <button
@@ -93,7 +93,7 @@
             :class="{ activo: sec === 'turnos-empleados' }"
             @click="$emit('ir', 'turnos-empleados')"
           >
-            <icon name="calendar-clock" :size="22"></icon>Turnos y empleados
+            <icon name="calendar-clock" :size="18"></icon>Turnos y empleados
           </button>
         </div>
 
@@ -106,7 +106,7 @@
         <div class="sheet-group">Ajustes</div>
         <div class="sheet-grid">
           <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-ajustes')">
-            <icon name="settings" :size="22"></icon>Ajustes
+            <icon name="settings" :size="18"></icon>Ajustes
           </button>
         </div>
       </DialogContent>

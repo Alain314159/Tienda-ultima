@@ -88,23 +88,6 @@
           </button>
         </div>
       </div>
-      <!-- Más vendidos (Z01-55): acceso de un toque a lo que más
-           sale, sin repetir favoritos. -->
-      <div class="u-88ed4cc0" v-if="masVendidosVenta.length">
-        <div class="det u-a0f84cf6"><icon name="trend" :size="13"></icon> Más vendidos</div>
-        <div class="u-b94a8680" data-sin-swipe>
-          <button
-            v-for="mv in masVendidosVenta"
-            :key="'mv-' + mv.producto.id"
-            class="btn ghost u-64426b6f"
-            @click="agregarAlCarrito(mv.producto)"
-          >
-            {{ mv.producto.nombre }} · {{ fmt(mv.producto.precio)
-            }}<span v-if="mv.producto.unidad">/{{ mv.producto.unidad }}</span>
-          </button>
-        </div>
-      </div>
-
       <div class="search">
         <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
         <input
@@ -197,15 +180,20 @@
           >
             <span>{{ p.nombre }} · Sin stock</span>
             <span class="u-4c6d2f62">{{ fmt(p.precio) }}</span>
-            <button class="btn pri btn-inline" @click.stop="registrarCompraAgotado(p)">
-              <icon name="bag" :size="14" color="#fff"></icon> Comprar
+            <button
+              class="hist-icon-btn"
+              title="Comprar"
+              :aria-label="'Comprar ' + p.nombre"
+              @click.stop="registrarCompraAgotado(p)"
+            >
+              <icon name="bag" :size="16"></icon>
             </button>
           </div>
           <div v-if="sinStockRestantes > 0" class="det sin-stock-mas">Y {{ sinStockRestantes }} más…</div>
           <div v-if="busquedaVenta.exactoAgotado" class="det sin-stock-mas">
             <div class="u-7f03210f">
-              <button class="btn pri" @click="registrarCompraAgotado(busquedaVenta.exactoAgotado)">
-                <icon name="bag" :size="16" color="#fff"></icon> Comprar «{{ busquedaVenta.exactoAgotado.nombre }}»
+              <button class="btn pri btn-secundaria" @click="registrarCompraAgotado(busquedaVenta.exactoAgotado)">
+                <icon name="bag" :size="15" color="#fff"></icon> Comprar «{{ busquedaVenta.exactoAgotado.nombre }}»
               </button>
             </div>
           </div>
@@ -220,7 +208,11 @@
       <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
            No toca stock ni lotes; sí entra al total y a la ganancia. -->
       <div class="u-7f03210f">
-        <button class="btn warn" @click="ventaRapidaAbierta = !ventaRapidaAbierta" :aria-expanded="ventaRapidaAbierta">
+        <button
+          class="btn warn btn-secundaria"
+          @click="ventaRapidaAbierta = !ventaRapidaAbierta"
+          :aria-expanded="ventaRapidaAbierta"
+        >
           <icon name="zap" :size="16" color="#fff"></icon>
           {{ ventaRapidaAbierta ? 'Ocultar' : 'Venta rápida' }}
         </button>
@@ -610,7 +602,7 @@
     <!-- ==================== VENTAS EN ESPERA ==================== -->
     <div v-if="listaEsperaAbierta" class="modal no-print">
       <div class="modal-box espera-box" role="dialog" aria-modal="true" aria-label="Ventas en espera">
-        <div class="modal-title"><icon name="clock" :size="20"></icon> Ventas en espera ({{ esperas.length }})</div>
+        <div class="modal-title"><icon name="clock" :size="16"></icon> Ventas en espera ({{ esperas.length }})</div>
         <p class="det espera-nota">Sin apartar stock · se revisa al recuperar</p>
         <div v-if="esperas.length === 0" class="empty">Sin ventas en espera.</div>
         <div v-for="e in esperas" :key="e.id" class="espera-fila">
@@ -639,7 +631,7 @@
          quita en silencio; cada línea afectada se decide aquí. -->
     <div v-if="reconciliacionAbierta && problemas.length" class="modal no-print">
       <div class="modal-box espera-box" role="dialog" aria-modal="true" aria-label="Revisar la venta recuperada">
-        <div class="modal-title"><icon name="alert" :size="20"></icon> Revisar antes de cobrar</div>
+        <div class="modal-title"><icon name="alert" :size="16"></icon> Revisar antes de cobrar</div>
         <p class="det espera-nota">Algo cambió. Tú decides.</p>
         <div v-for="(l, i) in problemas" :key="l.item.productoId + '-' + i" class="espera-problema">
           <p v-if="l.estado === 'falta-stock'">
@@ -683,7 +675,7 @@
              calculadora); antes solo el pie se deshabilitaba. Lo que
              se confirmó no se puede editar a mitad de proceso. -->
         <fieldset class="cobro-scroll" :disabled="procesandoVenta">
-          <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
+          <div class="modal-title"><icon name="check" :size="16"></icon> Cobrar venta</div>
           <div class="cobro-modal">TOTAL {{ fmt(cobroModal.total) }}</div>
           <!-- Frente 45: aviso suave, sin reserva ni bloqueo. -->
           <p v-if="avisoEsperaAlCobrar" class="espera-aviso-cobro" role="status">
@@ -797,87 +789,32 @@
             </details>
           </template>
 
-          <!-- Dinero recibido y calculadora: solo tienen sentido en efectivo.
-             En transferencia/tarjeta no hay billetes que contar ni vuelto.
-             El recibido sigue siendo OPCIONAL (2026-12-01): vacío = pago
-             exacto, sin vuelto. Si se escribe un monto, se valida contra
-             el total como antes. -->
+          <!-- Cobro simple (Alain 2026-12-27): sin Recibido ni chips;
+               contar billetes basta. Sin contar = exacto. -->
           <template v-if="cobroModal.metodoPago === 'efectivo'">
             <div class="u-4d1411da">
-              <label class="u-4f571e53" for="cobro-recibido">Recibido (opcional)</label>
-              <input
-                class="u-8b4ab7f0"
-                id="cobro-recibido"
-                v-model="cobroModal.recibido"
-                type="text"
-                inputmode="decimal"
-                placeholder="Vacío = exacto"
-                autocomplete="off"
-                @input="teclearRecibido"
-              />
-              <!-- Oleada 1, ventas 3: chips de «con cuánto paga» en 1
-                   toque (nunca autoconfirman; re-tocar desmarca). -->
-              <div class="chips-recibido" role="group" aria-label="Con cuánto paga">
-                <button
-                  type="button"
-                  class="btn chip-recibido"
-                  :class="cobroModal.chipRecibido === 'exacto' ? 'pri' : 'ghost'"
-                  :aria-pressed="cobroModal.chipRecibido === 'exacto'"
-                  @click="elegirChipRecibido('exacto')"
-                >
-                  Exacto
-                </button>
-                <button
-                  v-for="chip in chipsRecibido"
-                  :key="chip"
-                  type="button"
-                  class="btn chip-recibido"
-                  :class="cobroModal.chipRecibido === chip ? 'pri' : 'ghost'"
-                  :aria-pressed="cobroModal.chipRecibido === chip"
-                  @click="elegirChipRecibido(chip)"
-                >
-                  ${{ fmtCant(chip) }}
-                </button>
-              </div>
+              <span class="u-4f571e53"><icon name="dollar" :size="14"></icon> Contar billetes</span>
+              <CalculadoraBilletes v-model="cobroModal.billetes" @cambio="calcBilletes" />
             </div>
             <div class="calc-total u-4d1411da">
-              <div v-if="cobroModal.falta > 0.01" class="row">
-                <span>Falta</span><b class="neg">{{ fmt(cobroModal.falta) }}</b>
+              <div v-if="cobroModal.totalContado > 0 && cobroModal.falta > 0.01" class="row">
+                <span>Dieron {{ fmt(cobroModal.totalContado) }} · Falta</span
+                ><b class="neg">{{ fmt(cobroModal.falta) }}</b>
               </div>
-              <div v-else-if="cobroModal.sobra > 0.01" class="row">
-                <span>Vuelto</span><b class="pos">{{ fmt(cobroModal.sobra) }}</b>
-              </div>
-              <div v-else-if="nDinero(cobroModal.recibido) > 0" class="row">
-                <span>Estado</span><b class="pos">Exacto ✓</b>
+              <div v-else-if="cobroModal.totalContado > 0 && cobroModal.sobra > 0.01" class="row">
+                <span>Dieron {{ fmt(cobroModal.totalContado) }} · Devolver</span
+                ><b class="pos">{{ fmt(cobroModal.sobra) }}</b>
               </div>
               <div v-else class="row"><span>Pago</span><b class="pos">Exacto ✓</b></div>
             </div>
-            <!-- Fiar solo lo que falta (frente 46): un toque pasa a
-                 elegir cliente; el pago inicial entra a caja como abono
-                 enlazado y la deuda nace solo por la falta. -->
             <button
-              v-if="cobroModal.falta > 0.01 && nDinero(cobroModal.recibido) > 0"
+              v-if="cobroModal.falta > 0.01 && cobroModal.totalContado > 0"
               type="button"
-              class="btn ghost u-4d1411da"
+              class="btn ghost btn-secundaria u-4d1411da"
               @click="fiarLoQueFalta"
             >
               Fiar {{ fmt(cobroModal.falta) }}
             </button>
-
-            <button
-              v-if="cfg.calcBilletesActiva"
-              class="btn ghost texto-08 u-4d1411da"
-              @click="cobroModal.calcAbierta = !cobroModal.calcAbierta"
-            >
-              <icon name="dollar" :size="14" :color="'var(--mut)'"></icon>
-              {{ cobroModal.calcAbierta ? 'Ocultar billetes' : 'Billetes' }}
-            </button>
-
-            <CalculadoraBilletes
-              v-if="cfg.calcBilletesActiva && cobroModal.calcAbierta"
-              v-model="cobroModal.billetes"
-              @cambio="calcBilletes"
-            />
           </template>
         </fieldset>
 
@@ -915,7 +852,6 @@ import { n, m, nDinero } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import { itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago, estadoPrecioLinea } from '../types';
 import type { ItemCarrito } from '../types';
-import { sugerenciasRecibido } from '../utils/billetes';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -1069,7 +1005,6 @@ const {
 const {
   favoritosConStock,
   favoritosAgotados,
-  masVendidosVenta,
   sugerenciasErrataVenta,
   usarSugerenciaErrata,
   ventaRapidaAbierta,
@@ -1129,8 +1064,6 @@ const {
   procesandoVenta,
   iniciarCobro: iniciarCobroSinRevisar,
   calcBilletes,
-  teclearRecibido,
-  elegirChipRecibido,
   elegirMetodoPago,
   fiarLoQueFalta,
   fiarTodoElTotal,
@@ -1173,7 +1106,6 @@ function ponerEnEsperaDesdeCobro() {
 }
 
 /** Chips de «con cuánto paga» según el total vivo de la hoja. */
-const chipsRecibido = computed(() => sugerenciasRecibido(cobroModal.total));
 
 /**
  * Modal de cobro como diálogo accesible (oleada 1, ventas 3): el

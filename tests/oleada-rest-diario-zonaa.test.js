@@ -109,17 +109,12 @@ describe('Ventas: favorito agotado, más vendidos y errata en pantalla', () => {
     return wrapper;
   }
 
-  it('Z01-52/Z01-55: favorito agotado se nombra y Más vendidos ofrece Arroz', async () => {
+  it('Z01-52: favorito agotado se nombra; Más vendidos fuera (Alain 2026-12-27)', async () => {
     const wrapper = await montar();
     const texto = wrapper.text();
     expect(texto).toContain('★ Café');
     expect(texto).toContain('Agotado');
-    expect(texto).toContain('Más vendidos');
-    const botonArroz = wrapper.findAll('button').find((b) => b.text().includes('Arroz ·'));
-    expect(botonArroz).toBeTruthy();
-    await botonArroz.trigger('click');
-    await flushPromises();
-    expect(useVentasStore().carrito.some((i) => i.productoId === 'arroz')).toBe(true);
+    expect(texto).not.toContain('Más vendidos');
   });
 
   it('Z01-01: «cafee» sin coincidencias sugiere Café y tocarlo solo rellena la búsqueda', async () => {

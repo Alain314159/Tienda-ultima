@@ -24,20 +24,23 @@ const cabecera = base.slice(
 );
 
 describe('cabecera con fuente grande (1x/1,5x/2x)', () => {
-  it('envuelve a dos filas en vez de desbordar', () => {
+  it('una fila: nombre, sesión e icono buscar (Alain 2026-12-27)', () => {
     expect(cabecera).toMatch(/\.header \{[^}]*flex-wrap: wrap/s);
-    expect(cabecera).toMatch(/\.hbrand \{[^}]*flex: 1 1 100%/s);
-    expect(cabecera).toMatch(/\.header \.hacts \{[^}]*flex: 1 1 100%/s);
-    expect(cabecera).toMatch(/\.header \.hacts \{[^}]*flex-wrap: wrap/s);
+    expect(cabecera).toMatch(/\.hbrand \{[^}]*flex: 1 1 auto/s);
+    expect(cabecera).toContain('.header .h-btn-icono');
+    const app = leer('src', 'App.vue');
+    expect(app).not.toContain('<span>Buscar</span>');
+    expect(app).not.toContain('<span>Ajustes</span>');
+    expect(app).toContain('aria-label="Buscar"');
   });
 
   it('las medidas de cromo llevan tope en px (no escalan enteras con rem)', () => {
     expect(cabecera).toContain('margin: 0 min(0.6rem, 10px)');
     // Densidad 2026-12-24: mismo tope en px, menos aire (120 -> 109 px).
-    expect(cabecera).toContain('padding: min(0.5rem, 8px) min(0.85rem, 14px)');
-    expect(cabecera).toContain('font-size: min(1.02rem, 23px)');
+    expect(cabecera).toContain('padding: min(0.35rem, 6px) min(0.7rem, 11px)');
+    expect(cabecera).toContain('font-size: min(0.98rem, 21px)');
     expect(cabecera).toContain('font-size: min(0.75rem, 15px)');
-    expect(cabecera).toContain('width: min(1.2rem, 21px) !important');
+    expect(cabecera).toContain('width: min(1.05rem, 19px) !important');
   });
 
   it('todos los objetivos de la cabecera miden al menos 44 px', () => {

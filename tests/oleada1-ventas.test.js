@@ -573,13 +573,14 @@ describe('VentasView: superficie oleada 1', () => {
     await flushPromises();
     expect(ventas.carrito[0].precio).toBe('500');
     expect(w.text()).not.toContain('Rebaja grande');
-    // Cobro: chips visibles y foco en el diálogo, no en recibido
+    // Cobro simple (Alain 2026-12-27): contar billetes, sin chips.
     const cobrar = w.findAll('button').find((b) => b.text().includes('Cobrar venta'));
     await cobrar.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Exacto');
-    expect(w.findAll('.chip-recibido').length).toBeGreaterThan(1);
-    expect(document.activeElement?.id).not.toBe('cobro-recibido');
+    expect(w.text()).toContain('Contar billetes');
+    expect(w.text()).toContain('Exacto ✓');
+    expect(w.findAll('.chip-recibido').length).toBe(0);
+    expect(w.find('#cobro-recibido').exists()).toBe(false);
     w.unmount();
   });
 

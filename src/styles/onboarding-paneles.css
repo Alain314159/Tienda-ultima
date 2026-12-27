@@ -174,14 +174,16 @@
 .cart-controls {
   display: grid !important;
   grid-template-columns: 1fr 1fr !important;
-  gap: 0.6rem !important;
-  margin-top: 0.55rem !important;
-  align-items: end !important;
+  gap: 0.45rem !important;
+  margin-top: 0.4rem !important;
+  /* Misma fila y altura (Alain 2026-12-27): alinear arriba, que el
+     aviso bajo Cantidad no baje Precio. */
+  align-items: start !important;
 }
 .cart-field {
   display: flex !important;
   flex-direction: column !important;
-  gap: 0.28rem !important;
+  gap: 0.2rem !important;
   width: 100% !important;
   min-width: 0 !important;
 }
@@ -192,13 +194,18 @@
   text-transform: uppercase !important;
   letter-spacing: 0.05em !important;
   padding-left: 0.1rem !important;
+  line-height: 1.15 !important;
+  min-height: 1.15em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 .cart-field .qty-input {
   width: 100% !important;
   display: flex !important;
-  height: 2.75rem !important;
+  height: 44px !important;
   border: 1.5px solid var(--brd) !important;
-  border-radius: 0.65rem !important;
+  border-radius: 0.6rem !important;
   overflow: hidden !important;
   background: var(--card) !important;
   box-sizing: border-box !important;
@@ -206,7 +213,7 @@
 .cart-field .qty-input button {
   background: var(--bg) !important;
   border: none !important;
-  width: 2.75rem !important;
+  width: 2.5rem !important;
   height: 100% !important;
   font-size: 1.15rem !important;
   font-weight: 800 !important;
@@ -235,11 +242,11 @@
 }
 .cart-field .price-input {
   width: 100% !important;
-  height: 2.75rem !important;
-  padding: 0.55rem 0.7rem !important;
+  height: 44px !important;
+  padding: 0.45rem 0.6rem !important;
   font-weight: 800 !important;
   border: 1.5px solid var(--brd) !important;
-  border-radius: 0.65rem !important;
+  border-radius: 0.6rem !important;
   background: var(--card) !important;
   color: var(--txt) !important;
   text-align: center !important;

@@ -5,26 +5,25 @@
       <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Contar mercancía</h2>
       <template v-if="!borrador">
         <p class="conteo-texto">
-          Vas a contar {{ totalActivos }} productos. La app te los enseña uno a uno y tú escribes cuántos hay de verdad.
-          Puedes parar cuando quieras: queda guardado en este teléfono.
+          <icon name="package" :size="15"></icon> {{ totalActivos }} con existencia, uno a uno. Pausa cuando quieras:
+          queda guardado.
         </p>
         <button type="button" class="btn pri" :disabled="cargando || totalActivos === 0" @click="empezar">
-          Empezar a contar
+          <icon name="check" :size="15"></icon> Contar
         </button>
-        <p v-if="totalActivos === 0" class="det">Aún no hay productos para contar.</p>
+        <p v-if="totalActivos === 0" class="det">Nada con existencia para contar.</p>
       </template>
       <template v-else>
-        <p class="conteo-texto">Tienes un conteo a medias: {{ progreso.contados }} de {{ progreso.total }} contados.</p>
+        <p class="conteo-texto">Conteo a medias: {{ progreso.contados }}/{{ progreso.total }}.</p>
         <div class="conteo-barra" role="progressbar" :aria-valuenow="progreso.contados" :aria-valuemax="progreso.total">
           <div class="conteo-barra-relleno" :style="{ width: porcentaje + '%' }"></div>
         </div>
-        <button type="button" class="btn pri" @click="seguir">Seguir contando</button>
+        <button type="button" class="btn pri" @click="seguir"><icon name="check" :size="15"></icon> Seguir</button>
         <button v-if="progreso.contados > 0" type="button" class="btn ghost" @click="irARevision">
-          Revisar diferencias
+          <icon name="check" :size="15"></icon> Revisar
         </button>
-        <button type="button" class="btn ghost" @click="pedirDescartar">Descartar el conteo</button>
+        <button type="button" class="btn ghost" @click="pedirDescartar">Descartar</button>
       </template>
-      <p class="det">El conteo a medias vive solo en este teléfono. Lo ya aplicado sí viaja con la copia.</p>
       <button type="button" class="btn ghost" @click="emit('cerrar')">Cerrar</button>
     </div>
 
@@ -32,8 +31,8 @@
     <template v-else-if="fase === 'contando' && borrador">
       <div class="card">
         <div class="conteo-cabecera">
-          <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Contando mercancía</h2>
-          <span class="badge ok">{{ progreso.contados }} de {{ progreso.total }} contados</span>
+          <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Contando</h2>
+          <span class="badge ok">{{ progreso.contados }}/{{ progreso.total }}</span>
         </div>
         <div class="conteo-barra" role="progressbar" :aria-valuenow="progreso.contados" :aria-valuemax="progreso.total">
           <div class="conteo-barra-relleno" :style="{ width: porcentaje + '%' }"></div>
@@ -46,10 +45,10 @@
             <div class="conteo-chips">
               <span v-if="productoActual.unidad" class="badge">{{ productoActual.unidad }}</span>
               <span v-if="productoActual.porPeso" class="badge">por peso</span>
-              <span v-if="sinExistenciaActual" class="badge low">Sin existencia según la app</span>
-              <span v-if="entradaActual" class="badge ok">✓ Ya contado: {{ fmtCant(entradaActual.contado) }}</span>
+              <span v-if="sinExistenciaActual" class="badge low">Agotado en app</span>
+              <span v-if="entradaActual" class="badge ok">✓ {{ fmtCant(entradaActual.contado) }}</span>
             </div>
-            <label class="fld-label" for="conteo-contado">¿Cuántos hay de verdad?</label>
+            <label class="fld-label" for="conteo-contado">Físico</label>
             <input
               id="conteo-contado"
               v-model="textoContado"
@@ -57,14 +56,14 @@
               type="text"
               inputmode="decimal"
               autocomplete="off"
-              placeholder="Escribe lo contado"
+              placeholder="0"
               @keyup.enter="siguiente"
             />
             <label class="conteo-ver-esperado">
               <input v-model="verEsperado" type="checkbox" />
-              Ver lo que la app espera
+              Ver esperado
             </label>
-            <p v-if="verEsperado" class="det">La app espera {{ fmtCant(esperadoActual) }}.</p>
+            <p v-if="verEsperado" class="det">Esperado: {{ fmtCant(esperadoActual) }}.</p>
             <div class="grid2">
               <button
                 type="button"
@@ -72,43 +71,42 @@
                 :disabled="guardando || textoContado.trim() === ''"
                 @click="siguiente"
               >
-                {{ guardando ? 'Guardando…' : 'Siguiente' }}
+                {{ guardando ? 'Guardando…' : 'Siguiente →' }}
               </button>
-              <button type="button" class="btn ghost" :disabled="guardando" @click="saltar">Saltar por ahora</button>
+              <button type="button" class="btn ghost" :disabled="guardando" @click="saltar">Saltar</button>
             </div>
           </div>
         </template>
-        <p v-else class="conteo-texto">Ya contaste todos los productos de la lista.</p>
+        <p v-else class="conteo-texto">Lista terminada.</p>
 
         <div class="grid2">
           <button v-if="progreso.contados > 0" type="button" class="btn ok" @click="irARevision">
-            Revisar diferencias
+            <icon name="check" :size="15"></icon> Revisar
           </button>
-          <button type="button" class="btn ghost" @click="emit('cerrar')">Pausar y salir</button>
+          <button type="button" class="btn ghost" @click="emit('cerrar')">Pausar</button>
         </div>
-        <p class="det">El conteo a medias vive solo en este teléfono. Lo ya aplicado sí viaja con la copia.</p>
       </div>
 
       <div class="card">
-        <h3 class="card-title">Lista del conteo</h3>
+        <h3 class="card-title"><icon name="list" :size="16"></icon> Lista</h3>
         <div class="search">
           <label class="sr-only" for="conteo-busq">Buscar un producto del conteo</label>
           <input
             id="conteo-busq"
             v-model="busq"
             type="text"
-            placeholder="Buscar un producto..."
+            placeholder="Buscar..."
             autocorrect="on"
             autocapitalize="sentences"
           />
         </div>
-        <p class="det">Toca un producto para ir a él. Con ↑ y ↓ dejas el orden de tu anaquel guardado.</p>
+
         <template v-for="fila in listaVisible" :key="fila.id">
           <div v-if="fila.primeroSinExistencia" class="conteo-grupo">Sin existencia según la app</div>
           <div class="item conteo-fila" :class="{ 'conteo-fila-actual': fila.id === actualId }">
             <button type="button" class="conteo-fila-nombre" @click="irA(fila.id)">
               <span>{{ fila.nombre }}</span>
-              <span v-if="fila.entrada" class="badge ok">✓ Contado: {{ fmtCant(fila.entrada.contado) }}</span>
+              <span v-if="fila.entrada" class="badge ok">✓ {{ fmtCant(fila.entrada.contado) }}</span>
               <span v-else-if="fila.saltado" class="badge low">Saltado</span>
               <span v-else class="badge">Pendiente</span>
             </button>
@@ -226,6 +224,53 @@
       </div>
 
       <p v-if="revision.sinContar > 0" class="det">Sin contar: {{ revision.sinContar }}. No se les toca nada.</p>
+
+      <!-- Buscar cualquier producto, también agotado (Alain
+           2026-12-27): físico encima entra a diferencias. -->
+      <button type="button" class="btn ghost" :aria-expanded="buscarAbierto" @click="buscarAbierto = !buscarAbierto">
+        <icon name="search" :size="15"></icon> Buscar producto
+      </button>
+      <div v-if="buscarAbierto" class="conteo-buscar">
+        <div class="search">
+          <label class="sr-only" for="conteo-buscar-rev">Buscar producto</label>
+          <input
+            id="conteo-buscar-rev"
+            v-model="busqRevision"
+            type="text"
+            placeholder="Buscar (también agotados)..."
+            autocorrect="on"
+            autocapitalize="sentences"
+          />
+        </div>
+        <div v-for="p in resultadosRevision" :key="p.id" class="item conteo-fila">
+          <span class="conteo-fila-nombre">
+            <span>{{ p.nombre }}</span>
+            <span v-if="(lotesStore.stockMap[p.id] ?? 0) <= EPSILON_STOCK" class="badge low">Agotado</span>
+            <span v-else class="badge">{{ fmtCant(lotesStore.stockMap[p.id] ?? 0) }} en app</span>
+          </span>
+          <input
+            v-model="fisicoRevision[p.id]"
+            class="conteo-fisico"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="Físico"
+            :aria-label="'Cuánto hay físico de ' + p.nombre"
+            @keyup.enter="anadirRevision(p.id)"
+          />
+          <button
+            type="button"
+            class="hist-icon-btn"
+            title="Añadir"
+            :aria-label="'Añadir ' + p.nombre + ' a diferencias'"
+            :disabled="guardando || !(fisicoRevision[p.id] || '').trim()"
+            @click="anadirRevision(p.id)"
+          >
+            <icon name="plus" :size="16"></icon>
+          </button>
+        </div>
+        <div v-if="busqRevision.trim() && !resultadosRevision.length" class="empty">Sin coincidencias</div>
+      </div>
       <button type="button" class="btn pri" :disabled="aplicando || revision.faltaCosto > 0" @click="pedirAplicar">
         {{ aplicando ? 'Aplicando…' : 'Aplicar el conteo' }}
       </button>
@@ -234,8 +279,8 @@
         {{ revision.faltaCosto === 1 ? 'sobrante' : 'sobrantes' }} antes de aplicar.
       </p>
       <div class="grid2">
-        <button type="button" class="btn ghost" @click="seguir">Seguir contando</button>
-        <button type="button" class="btn ghost" @click="pedirDescartar">Descartar el conteo</button>
+        <button type="button" class="btn ghost" @click="seguir"><icon name="check" :size="15"></icon> Seguir</button>
+        <button type="button" class="btn ghost" @click="pedirDescartar">Descartar</button>
       </div>
     </div>
 
@@ -377,14 +422,46 @@ const actualId = ref<string | null>(null);
 const textoContado = ref('');
 const verEsperado = ref(false);
 const busq = ref('');
+const buscarAbierto = ref(false);
+const busqRevision = ref('');
+const fisicoRevision = ref<Record<string, string>>({});
+const resultadosRevision = computed(() => {
+  const texto = busqRevision.value.trim();
+  if (!texto) return [];
+  return productosStore.productos.filter((p) => !p.archivado && contienePlegado(p.nombre, texto)).slice(0, 8);
+});
+
 const guardando = ref(false);
+async function anadirRevision(productoId: string) {
+  if (!borrador.value || guardando.value) return;
+  const contado = parsearNumeroTexto(fisicoRevision.value[productoId] || '', false);
+  if (!Number.isFinite(contado) || contado < 0) {
+    toastMsg('Escribe cuánto hay físico, 0 o más.', TOAST.BAD);
+    return;
+  }
+  guardando.value = true;
+  try {
+    await registrarContado(borrador.value, productoId, contado);
+    fisicoRevision.value[productoId] = '';
+    emit('actualizado');
+    await cargarRevision();
+    toastMsg('Añadido a diferencias');
+  } catch (e) {
+    mostrarError(e, { contexto: 'No se pudo añadir al conteo' });
+  } finally {
+    guardando.value = false;
+  }
+}
+
 const aplicando = ref(false);
 const revision = ref<RevisionConteo | null>(null);
 const resultado = ref<ResultadoAplicarConteo | null>(null);
 const resumenAplicado = ref<ResumenConteoAplicado | null>(null);
 const sesionAplicadaId = ref('');
 
-const totalActivos = computed(() => productosStore.productos.filter((p) => !p.archivado).length);
+const totalActivos = computed(
+  () => productosStore.productos.filter((p) => !p.archivado && (lotesStore.stockMap[p.id] ?? 0) > EPSILON_STOCK).length
+);
 const progreso = computed(() =>
   borrador.value ? progresoConteo(borrador.value) : { total: 0, contados: 0, pendientes: 0 }
 );
@@ -430,6 +507,7 @@ const listaVisible = computed(() => {
         primeroSinExistencia,
       };
     })
+    .filter((fila) => fila.entrada || (lotesStore.stockMap[fila.id] ?? 0) > EPSILON_STOCK)
     .filter((fila) => !busq.value.trim() || contienePlegado(fila.nombre, busq.value));
 });
 
@@ -777,9 +855,9 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 
 <style scoped>
 .conteo-texto {
-  font-size: 1rem;
-  line-height: 1.45;
-  margin: 0.4rem 0 0.7rem;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  margin: 0.3rem 0 0.5rem;
 }
 
 .conteo-cabecera {
@@ -791,11 +869,11 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 }
 
 .conteo-barra {
-  height: 0.65rem;
+  height: 0.45rem;
   border-radius: 999px;
   background: var(--bg-2);
   overflow: hidden;
-  margin: 0.4rem 0 0.7rem;
+  margin: 0.3rem 0 0.5rem;
 }
 
 .conteo-barra-relleno {
@@ -809,8 +887,8 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   border: 1px solid var(--bg-2);
   border-left: 4px solid var(--pri);
   border-radius: 12px;
-  padding: 0.8rem;
-  margin-bottom: 0.7rem;
+  padding: 0.6rem 0.7rem;
+  margin-bottom: 0.5rem;
   background: var(--card-2);
 }
 
@@ -821,10 +899,10 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 }
 
 .conteo-nombre {
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.2;
-  margin: 0.25rem 0 0.45rem;
+  margin: 0.15rem 0 0.3rem;
   overflow-wrap: anywhere;
 }
 
@@ -832,21 +910,21 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.35rem;
 }
 
 .conteo-input {
-  font-size: 1.8rem;
+  font-size: 1.4rem;
   font-weight: 700;
   text-align: center;
-  padding: 0.7rem 0.5rem;
+  padding: 0.45rem 0.5rem;
 }
 
 .conteo-ver-esperado {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0.55rem 0;
+  margin: 0.35rem 0;
   font-weight: 600;
 }
 
@@ -879,7 +957,7 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   font: inherit;
   font-weight: 600;
   text-align: left;
-  padding: 0.5rem 0;
+  padding: 0.3rem 0;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -892,11 +970,11 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 .conteo-orden-btn {
   width: auto;
   margin-bottom: 0;
-  padding: 0.45rem 0.7rem;
+  padding: 0.25rem 0.55rem;
 }
 
 .conteo-titular {
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 800;
   line-height: 1.4;
   margin: 0.5rem 0;
@@ -912,8 +990,8 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   border: 1px solid var(--bg-2);
   border-left: 4px solid var(--mut-2);
   border-radius: 12px;
-  padding: 0.65rem;
-  margin-bottom: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.45rem;
   background: var(--card-2);
 }
 
@@ -930,7 +1008,7 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 }
 
 .conteo-revision-texto {
-  font-size: 1.02rem;
+  font-size: 0.92rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -940,11 +1018,21 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   width: auto;
   margin-bottom: 0;
   align-self: end;
-  padding: 0.45rem 0.8rem;
-  min-height: 44px;
+  padding: 0.3rem 0.7rem;
+  min-height: 36px;
 }
 
 .conteo-aplicados {
   margin: 0.7rem 0;
+}
+.conteo-buscar {
+  margin: 0.4rem 0 0.6rem;
+}
+
+.conteo-fisico {
+  width: 5.5rem;
+  flex-shrink: 0;
+  text-align: center;
+  padding: 0.4rem 0.3rem;
 }
 </style>

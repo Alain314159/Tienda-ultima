@@ -6,7 +6,7 @@
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title">
-          <icon name="receipt" :size="20"></icon> {{ esAbono ? 'Recibo de abono' : 'Recibo de venta' }}
+          <icon name="receipt" :size="16"></icon> {{ esAbono ? 'Recibo de abono' : 'Recibo de venta' }}
         </DialogTitle>
         <DialogDescription class="sr-only"> Recibo listo para compartir o copiar como texto. </DialogDescription>
 

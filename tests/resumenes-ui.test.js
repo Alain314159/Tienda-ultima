@@ -154,6 +154,29 @@ describe('ResumenesView: selector de período y Actualizar cuadre (P19)', () => 
   });
 });
 
+describe('ResumenesView: sin Retirar ganancias y períodos plegados (Alain 2026-12-27)', () => {
+  it('no muestra Retirar ganancias; de los cerrados se ve uno y Mostrar resto despliega', async () => {
+    await sembrarVentaHoy();
+    for (const [id, periodo, fecha] of [
+      ['c1', 'Período 04/12/2026 al 13/12/2026', '2026-12-13T23:59:59.000Z'],
+      ['c2', 'Período 22/11/2026 al 4/12/2026', '2026-12-04T23:59:59.000Z'],
+      ['c3', 'Período 8/11/2026 al 22/11/2026', '2026-11-22T23:59:59.000Z'],
+    ]) {
+      await db.cierres.put({ id, periodo, fecha, ventas: 100, ganancia: 10 });
+    }
+    await useCierresStore().cargarTodo();
+    const w = await montar();
+    expect(w.text()).not.toContain('Retirar ganancias');
+    expect(w.text()).toContain('Período 04/12/2026 al 13/12/2026');
+    expect(w.text()).not.toContain('Período 22/11/2026 al 4/12/2026');
+    await botonCon(w, 'Mostrar resto (2)').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Período 22/11/2026 al 4/12/2026');
+    expect(w.text()).toContain('Período 8/11/2026 al 22/11/2026');
+    w.unmount();
+  });
+});
+
 describe('ResumenesView: Costo de lo vendido y Ganancia con desglose', () => {
   it('los botones muestran los totales; el selector Por ventas / Por productos cambia AMBOS desgloses', async () => {
     await sembrarVentaHoy();
@@ -309,9 +332,18 @@ describe('ResumenesView: cuadre apilado y reparto (M10c, P5, P17)', () => {
     // El botón ya dice «Ocultar…»: la sección está abierta.
     expect(txt).toContain('Ocultar cuadre por producto');
     expect(txt).toContain('Pan');
-    // Un solo lote: antes solo se veía con >1 lote (expandible); ahora siempre
-    expect(txt).toContain('Lote 1');
-    expect(txt).toContain('$10.00 → $15.00');
+    // Columnas inequívocas: izquierda Compras, derecha Ventas
+    // (Alain 2026-12-27); ingresos y costo vendido bajo Ventas.
+    expect(txt).toContain('Compras');
+    expect(txt).toContain('Ventas');
+    expect(txt).toContain('Ingresos');
+    expect(txt).toContain('Costo vendido');
+    // Lotes plegados por defecto: se despliegan al tocar «Lotes (1)».
+    expect(txt).not.toContain('Lote 1');
+    await botonCon(w, 'Lotes (1)').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Lote 1');
+    expect(w.text()).toContain('costo $10.00 → precio $15.00');
     w.unmount();
   });
 
@@ -406,12 +438,13 @@ describe('ResumenesView: la línea del lote no se trunca (hallazgo 11)', () => {
       .filter((b) => b.text().includes('Ver cuadre por producto'))[0]
       .trigger('click');
     await flushPromises();
+    // Lotes plegados (Alain 2026-12-27): desplegar antes de mirar.
+    await botonCon(w, 'Lotes (1)').trigger('click');
+    await flushPromises();
     const lote = w.findAll('.det').find((el) => el.text().includes('Lote 1'));
     expect(lote).toBeTruthy();
     expect(lote.text()).toContain('stock 4 ($40.00)');
-    // Oleada 4: el style= vive en la clase utilitaria u-9c40b73e
-    // (min-width: 0 + overflow-wrap: anywhere en utilidades.css).
-    expect(lote.classes()).toContain('u-9c40b73e');
+    expect(lote.classes()).toContain('cuadre-lote');
     w.unmount();
   });
 });

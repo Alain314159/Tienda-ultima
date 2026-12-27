@@ -155,7 +155,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PRESUPUESTO_ENTRADA_KIB = 911;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2651;
+export const PRESUPUESTO_DIST_KIB = 2656; // 7.12.1: cuadre/conteo/cliente manual medido 2651,16 + margen
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
 export const PRESUPUESTO_ZIP_KIB = 1099;

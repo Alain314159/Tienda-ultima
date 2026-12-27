@@ -647,10 +647,14 @@ function formDesdeCompra(c: Compra, editId: string, nombre: string) {
 
 function textoProcedencia(c: Compra) {
   return (
+    // c.costo es POR UNIDAD y c.total el total: decirlo, que
+    // «16 × $3,400» se leía como total (Alain 2026-12-27).
     'Última compra: ' +
     fmtCant(c.cantidad) +
     ' × ' +
     fmt(c.costo) +
+    ' c/u = ' +
+    fmt(c.total) +
     ' el ' +
     fmtFecha(c.fecha) +
     '. Revisa cantidad y costo.'

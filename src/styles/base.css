@@ -64,20 +64,20 @@
   /* Radios (densidad 2026-12-24, orden de Alain: todo demasiado
      grande; ahorrar espacio en toda la app sin bajar el objetivo
      táctil de 44 px ni achicar las cifras). */
-  --r: 1.05rem;
-  --r-md: 0.85rem;
-  --r-sm: 0.7rem;
+  --r: 0.9rem;
+  --r-md: 0.75rem;
+  --r-sm: 0.6rem;
   --r-xs: 0.5rem;
 
   /* Densidad global: una sola escala para tarjetas, controles y
      huecos. Tarjeta 13,6 px de relleno (antes 18,4), control de
      46 px de alto (antes botón 48,8 / campo 50,6 medidos a 390 px),
      separación entre tarjetas 9,6 px (antes 13,6). */
-  --pad-card: 0.85rem;
-  --mb-card: 0.6rem;
-  --gap-grid: 0.5rem;
-  --ctl-h: 2.875rem;
-  --ctl-mb: 0.45rem;
+  --pad-card: 0.7rem;
+  --mb-card: 0.45rem;
+  --gap-grid: 0.4rem;
+  --ctl-h: 2.75rem;
+  --ctl-mb: 0.35rem;
 
   /* Sombras en capas (más profundidad) */
   --sh-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -248,18 +248,18 @@ button,
   background: linear-gradient(135deg, var(--pri) 0%, var(--pri-d) 100%);
   color: #fff;
   border-radius: 0 0 min(var(--r), 22px) min(var(--r), 22px);
-  padding: min(0.5rem, 8px) min(0.85rem, 14px);
+  padding: min(0.35rem, 6px) min(0.7rem, 11px);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 5px 10px;
+  gap: 4px 8px;
   box-shadow: var(--sh-pri);
   backdrop-filter: saturate(180%);
 }
 
 .header h1 {
-  font-size: min(1.02rem, 23px);
+  font-size: min(0.98rem, 21px);
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -276,8 +276,8 @@ button,
    que no empujen las etiquetas fuera. !important: AppIcon pone el
    tamaño en estilo en línea (mismo recurso que la barra inferior). */
 .header svg {
-  width: min(1.2rem, 21px) !important;
-  height: min(1.2rem, 21px) !important;
+  width: min(1.05rem, 19px) !important;
+  height: min(1.05rem, 19px) !important;
 }
 
 /* Dos filas llenas en el teléfono, en toda escala: marca/selector +
@@ -291,7 +291,7 @@ button,
   align-items: center;
   gap: min(0.5rem, 8px);
   min-width: 0;
-  flex: 1 1 100%;
+  flex: 1 1 auto;
 }
 .hbrand h1,
 .hbrand .selector-tiendas {
@@ -403,12 +403,12 @@ button,
   }
 }
 
-.header .hacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: min(0.25rem, 6px);
-  flex: 1 1 100%;
-  min-width: 0;
+.header .h-btn-icono {
+  flex: none;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
 }
 
 .h-btn {
@@ -493,7 +493,7 @@ button,
 main {
   /* El hueco inferior deja sitio a la barra flotante más el área segura:
      el último botón de cada pantalla se puede tocar entero (#13). */
-  padding: 0.65rem 0.65rem calc(min(5rem, 84px) + env(safe-area-inset-bottom));
+  padding: 0.5rem 0.55rem calc(min(4.6rem, 76px) + env(safe-area-inset-bottom));
   max-width: 42rem;
   margin: 0 auto;
   touch-action: pan-y;
@@ -517,8 +517,8 @@ main {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin-bottom: 0.65rem;
-  font-size: 1rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.95rem;
   letter-spacing: -0.02em;
 }
 
@@ -526,14 +526,14 @@ main {
 .view-title {
   font-weight: 800;
   color: var(--txt);
-  font-size: 1.25rem;
+  font-size: 1.12rem;
   letter-spacing: -0.02em;
-  margin: 0 0 0.55rem;
+  margin: 0 0 0.4rem;
 }
 
 .card-title svg,
 .card-title .icon-wrap {
-  padding: 0.28rem;
+  padding: 0.2rem;
   background: rgba(47, 111, 237, 0.1);
   border-radius: var(--r-xs);
   box-sizing: content-box;

@@ -111,18 +111,16 @@ function porNombre(a: Producto, b: Producto): number {
 }
 
 /**
- * Orden de recorrido: no archivados, primero los que tienen
- * existencia y al final el grupo «Sin existencia según la app» (no
- * excluidos: esperado 0 con físico encima es el sobrante más
- * importante). Dentro de cada grupo manda el orden de anaquel
- * aprendido y, sin él, el alfabético. Productos nuevos (sin sitio
- * en el orden guardado) entran al final de su grupo.
+ * Orden de recorrido: solo no archivados CON existencia (Alain
+ * 2026-12-27: no listar todos los agotados). El agotado con físico
+ * encima entra buscándolo en la revisión: registrarContado lo añade
+ * al borrador y cae en diferencias como sobrante. Manda el orden de
+ * anaquel aprendido y, sin él, el alfabético.
  */
 export function ordenarParaConteo(productos: Producto[], lotes: Lote[], ordenGuardado: string[] = []): string[] {
   const sitio = new Map(ordenGuardado.map((id, i) => [id, i]));
   const activos = productos.filter((p) => !p.archivado);
   const conStock = activos.filter((p) => stockDeLotes(lotes, p.id) > EPSILON_STOCK);
-  const sinStock = activos.filter((p) => stockDeLotes(lotes, p.id) <= EPSILON_STOCK);
   const ordenarGrupo = (grupo: Producto[]) =>
     [...grupo]
       .sort((a, b) => {
@@ -134,7 +132,7 @@ export function ordenarParaConteo(productos: Producto[], lotes: Lote[], ordenGua
         return porNombre(a, b);
       })
       .map((p) => p.id);
-  return [...ordenarGrupo(conStock), ...ordenarGrupo(sinStock)];
+  return ordenarGrupo(conStock);
 }
 
 /** Orden de anaquel guardado en este teléfono (vacío si no hay). */

@@ -166,7 +166,7 @@
         <DialogOverlay class="modal no-print" />
         <DialogContent class="modal-box densidad-pantalla">
           <DialogTitle as="div" class="modal-title">
-            <icon name="tag" :size="20"></icon>
+            <icon name="tag" :size="16"></icon>
             {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
           </DialogTitle>
           <DialogDescription class="sr-only">
@@ -512,7 +512,7 @@
               :aria-label="'Editar ' + (lpProducto?.nombre || 'producto')"
               @click="editarDesdeSheet()"
             >
-              <icon name="edit" :size="22"></icon>Editar
+              <icon name="edit" :size="18"></icon>Editar
             </button>
             <button
               class="sheet-btn"
@@ -521,7 +521,7 @@
               "
               @click="favoritoDesdeSheet()"
             >
-              <icon name="star" :size="22" color="#f59e0b"></icon
+              <icon name="star" :size="18" color="#f59e0b"></icon
               >{{ lpProducto?.favorito ? 'Quitar favorito' : 'Favorito' }}
             </button>
             <button
@@ -529,7 +529,7 @@
               :aria-label="'Ajustar stock de ' + (lpProducto?.nombre || 'producto')"
               @click="ajustarDesdeSheet()"
             >
-              <icon name="package" :size="22"></icon>Ajustar stock
+              <icon name="package" :size="18"></icon>Ajustar stock
             </button>
             <button
               v-if="lpProducto && !lpProducto.archivado"
@@ -537,7 +537,7 @@
               :aria-label="'Archivar ' + (lpProducto?.nombre || 'producto')"
               @click="archivarDesdeSheet()"
             >
-              <icon name="trash" :size="22" color="var(--bad-d)"></icon>Archivar
+              <icon name="trash" :size="18" color="var(--bad-d)"></icon>Archivar
             </button>
             <button
               v-else
@@ -545,7 +545,7 @@
               :aria-label="'Restaurar ' + (lpProducto?.nombre || 'producto')"
               @click="restaurarDesdeSheet()"
             >
-              <icon name="refresh" :size="22" color="var(--ok-txt)"></icon>Restaurar
+              <icon name="refresh" :size="18" color="var(--ok-txt)"></icon>Restaurar
             </button>
           </div>
           <button class="btn ghost u-2b065528" @click="cerrarSheet()">Cerrar</button>
@@ -562,7 +562,7 @@
         <DialogOverlay class="modal no-print" />
         <DialogContent class="modal-box densidad-pantalla">
           <DialogTitle as="div" class="modal-title">
-            <icon name="check" :size="20"></icon> Producto guardado
+            <icon name="check" :size="16"></icon> Producto guardado
           </DialogTitle>
           <DialogDescription as="p" class="texto-09 u-42a53c7d">
             «{{ productoCreado?.nombre }}» sin stock. Compra = stock y costo. En Inventario: filtro «Todos».
@@ -640,7 +640,7 @@
                 compartirPrecios();
               "
             >
-              <icon name="tag" :size="22"></icon>
+              <icon name="tag" :size="18"></icon>
               <span class="u-de0c8012">Compartir precios</span>
             </button>
             <button
@@ -650,7 +650,7 @@
                 copiarPrecios();
               "
             >
-              <icon name="file" :size="22"></icon>
+              <icon name="file" :size="18"></icon>
               <span class="u-de0c8012">Copiar precios</span>
             </button>
             <button
@@ -660,7 +660,7 @@
                 compartirExistencia();
               "
             >
-              <icon name="package" :size="22"></icon>
+              <icon name="package" :size="18"></icon>
               <span class="u-de0c8012">Compartir existencia</span>
             </button>
           </div>

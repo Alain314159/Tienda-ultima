@@ -467,7 +467,10 @@
 }
 .u-80b5afd8.u-80b5afd8.u-80b5afd8 {
   margin-top: 0.5rem;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 .u-81324c5e.u-81324c5e.u-81324c5e {
   padding: 0.6rem;

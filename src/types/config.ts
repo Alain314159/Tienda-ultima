@@ -168,6 +168,8 @@ export interface FilaCuadre {
    * muestra marcado para que el desglose sume la cabecera. */
   archivado?: boolean;
   compras: number;
+  /** Total pagado por las compras del rango (cantidad × costo). */
+  comprasTotal: number;
   costoCompra: number;
   ventas: number;
   precioVenta: number;

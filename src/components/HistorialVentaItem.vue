@@ -63,7 +63,7 @@
               @click.stop="emit('quitar', idx)"
               :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
             >
-              <icon name="x" :size="18" color="var(--bad-d)"></icon>
+              <icon name="x" :size="16" color="var(--bad-d)"></icon>
             </button>
             <button
               v-if="!venta.anulada && !it.anulado && it.cantidad > 0"
@@ -72,7 +72,7 @@
               @click.stop="emit('devolver', idx)"
               :aria-label="'Devolver ' + it.nombre + ' de esta venta'"
             >
-              <icon name="undo" :size="18"></icon>
+              <icon name="undo" :size="16"></icon>
             </button>
             <button
               v-if="!venta.anulada && !it.anulado && it.cantidad > 0"
@@ -81,7 +81,7 @@
               @click.stop="emit('cambiar', idx)"
               :aria-label="'Cambiar ' + it.nombre + ' por otro producto'"
             >
-              <icon name="swap" :size="18"></icon>
+              <icon name="swap" :size="16"></icon>
             </button>
             <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
           </div>

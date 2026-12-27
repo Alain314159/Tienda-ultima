@@ -36,13 +36,6 @@ export function useCarritoVentas() {
    * misma fila; antes desaparecían sin decirlo y parecía que la
    * estrella se había perdido. Tocarlos lleva a registrar compra. */
   const favoritosAgotados = computed(() => productosStore.productosFavoritos.filter((p) => !(stock(p.id) > 0)));
-  /** Más vendidos con stock (Z01-55): el store ya lo calculaba y
-   * ninguna vista lo pintaba. Fuera los favoritos ya en la fila ★
-   * para no repetir el mismo botón dos veces. */
-  const masVendidosVenta = computed(() => {
-    const enFavoritos = new Set(favoritosConStock.value.map((p) => p.id));
-    return ventasStore.masVendidos.filter((mv) => !enFavoritos.has(mv.producto.id)).slice(0, 8);
-  });
 
   // ===== VENTA RÁPIDA (#9) =====
   const ventaRapidaAbierta = ref(false);
@@ -348,7 +341,6 @@ export function useCarritoVentas() {
   return {
     favoritosConStock,
     favoritosAgotados,
-    masVendidosVenta,
     sugerenciasErrataVenta,
     usarSugerenciaErrata,
     ventaRapidaAbierta,

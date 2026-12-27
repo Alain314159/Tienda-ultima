@@ -197,6 +197,12 @@ describe('aviso de margen al comprar', () => {
     expect(aviso.texto).toContain('antes ganabas $40.00 por unidad');
   });
 
+  it('chupa chupa (Alain 2026-12-27): venta 4100, costo 3900, antes 3400 c/u', () => {
+    const aviso = avisoMargenCompra({ precioVenta: 4100, costoUnitario: 3900, costoAnterior: 3400 });
+    expect(aviso.texto).toContain('Ganas $200.00 por unidad');
+    expect(aviso.texto).toContain('antes ganabas $700.00 por unidad');
+  });
+
   it('sin precio de venta avisa y confirma; sin costo no hay aviso', () => {
     const aviso = avisoMargenCompra({ precioVenta: 0, costoUnitario: 50 });
     expect(aviso).toMatchObject({ nivel: 'sin-precio', confirmar: true });

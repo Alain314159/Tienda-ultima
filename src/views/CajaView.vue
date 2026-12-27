@@ -692,7 +692,7 @@
     <div v-if="ui.retiroAbierto" class="modal no-print">
       <div class="modal-box">
         <div class="modal-title">
-          <icon name="dollar" :size="20"></icon>
+          <icon name="dollar" :size="16"></icon>
           {{ sacarSaco === 'ganancia' ? 'Retirar ganancias' : 'Retirar inversión' }}
         </div>
         <div class="grid2" role="group" aria-label="Qué retiras">
@@ -757,7 +757,7 @@
     <!-- ==================== AÑADIR INVERSIÓN ==================== -->
     <div v-if="ui.aporteAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="plus" :size="20"></icon> Añadir inversión</div>
+        <div class="modal-title"><icon name="plus" :size="16"></icon> Añadir inversión</div>
         <label class="fld-label" for="meter-monto">Monto</label>
         <input
           id="meter-monto"
@@ -791,7 +791,7 @@
          automático), un solo diálogo con frase de efecto. -->
     <div v-if="dejarAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="wallet" :size="20"></icon> Capitalizar ganancias</div>
+        <div class="modal-title"><icon name="wallet" :size="16"></icon> Capitalizar ganancias</div>
         <div class="texto-08 u-c8c3ae78">
           Ganancia: <b class="pos">{{ fmt(gananciaParaDejar) }}</b>
         </div>

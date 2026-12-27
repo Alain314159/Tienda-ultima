@@ -12,7 +12,7 @@
         </DialogDescription>
         <!-- ==================== MENÚ (2026-12-22: lo de la tienda delante; Mantenimiento al fondo con Acerca de, almacenamiento, actualizaciones y Borrar datos, que ya no vive en el menú principal) ==================== -->
         <template v-if="!ui.ajustesSeccion">
-          <DialogTitle as="div" class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</DialogTitle>
+          <DialogTitle as="div" class="modal-title"><icon name="settings" :size="16"></icon> Ajustes</DialogTitle>
 
           <div class="u-d990c8fa" v-if="otraPestana">
             <icon name="alert" :size="18"></icon> Otra pestaña abierta: ciérrala (conflicto de datos).
@@ -23,7 +23,7 @@
           </div>
 
           <button class="ajustes-menu-row" data-menu="tienda" @click="ui.ajustesSeccion = 'tienda'">
-            <icon name="store" :size="20"></icon>
+            <icon name="store" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Mi tienda</b>
               <small>Nombre y contacto</small>
@@ -40,7 +40,7 @@
             data-menu="tiendas"
             @click="ui.ajustesSeccion = 'tiendas'"
           >
-            <icon name="store" :size="20"></icon>
+            <icon name="store" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Tiendas</b>
               <small>Activa: {{ nombreTiendaActiva }} · {{ totalTiendas }} tiendas</small>
@@ -49,7 +49,7 @@
           </button>
 
           <button class="ajustes-menu-row" data-menu="pantalla" @click="ui.ajustesSeccion = 'pantalla'">
-            <icon name="sun" :size="20"></icon>
+            <icon name="sun" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Pantalla</b>
               <small>Letra, tema y búsqueda</small>
@@ -58,7 +58,7 @@
           </button>
 
           <button class="ajustes-menu-row" data-menu="datos" @click="ui.ajustesSeccion = 'datos'">
-            <icon name="lock" :size="20"></icon>
+            <icon name="lock" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Datos</b>
               <small>Respaldo y PIN</small>
@@ -67,7 +67,7 @@
           </button>
 
           <button class="ajustes-menu-row" data-menu="ventas" @click="ui.ajustesSeccion = 'ventas'">
-            <icon name="dollar" :size="20"></icon>
+            <icon name="dollar" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Ventas</b>
               <small>Billetes, recibo y stock</small>
@@ -76,7 +76,7 @@
           </button>
 
           <button class="ajustes-menu-row" data-menu="notificaciones" @click="ui.ajustesSeccion = 'notificaciones'">
-            <icon name="alert" :size="20"></icon>
+            <icon name="alert" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Avisos</b>
               <small>Stock, arqueo y cierre</small>
@@ -85,7 +85,7 @@
           </button>
 
           <button class="ajustes-menu-row" data-menu="mantenimiento" @click="ui.ajustesSeccion = 'mantenimiento'">
-            <icon name="info" :size="20"></icon>
+            <icon name="info" :size="16"></icon>
             <span class="ajustes-menu-txt">
               <b>Mantenimiento</b>
               <small>Acerca de y borrar datos</small>
@@ -686,7 +686,6 @@
               <span class="lbl"><icon name="download" :size="18"></icon> Instalar app</span>
               <button class="btn ghost u-3dcdb356" @click="instalar">Instalar</button>
             </div>
-            <div class="u-a633f5e7">Último cambio y workflows de GitHub.</div>
 
             <div class="ajustes-borrar">
               <div class="set-row">
@@ -1155,7 +1154,7 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 
 .ajustes-volver {
   font-size: 0.85rem;
-  padding: 0;
+  padding: 0.35rem 0.7rem;
   margin-bottom: 0.2rem;
 }
 

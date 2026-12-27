@@ -128,49 +128,24 @@
           <h1 v-else><icon name="store" :size="20" color="#fff"></icon> {{ nombreTiendaVisible }}</h1>
           <SyncIndicador :online="online" @abrir-cuenta="ui.cuentaAbierta = true" />
         </div>
-        <div class="hacts">
-          <button
-            v-if="configStore.busquedaGlobalActiva !== false && !modoEmpleadoEfectivo"
-            class="h-btn"
-            @click="abrirBusquedaGlobal"
-            aria-label="Buscar"
-          >
-            <icon name="search" :size="18" color="#fff"></icon>
-            <span>Buscar</span>
-          </button>
-          <!-- WCAG 2.5.3 Label in Name: el nombre accesible contiene el texto visible -->
-          <!-- El botón fija el tema contrario al visible; con la
-               preferencia Automático el aria-label lo dice, porque el
-               toque deja de seguir al sistema (se vuelve en Ajustes). -->
-          <button
-            class="h-btn"
-            @click="toggleTema()"
-            :aria-label="
-              (configStore.temaEfectivo === 'dark' ? 'Claro' : 'Oscuro') +
-              (configStore.tema === 'auto' ? ' (ahora automático, según el sistema)' : '')
-            "
-          >
-            <icon :name="configStore.temaEfectivo === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
-            <span>{{ configStore.temaEfectivo === 'dark' ? 'Claro' : 'Oscuro' }}</span>
-          </button>
-          <button v-if="!modoEmpleadoEfectivo" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
-            <icon name="settings" :size="18" color="#fff"></icon>
-            <span>Ajustes</span>
-          </button>
-          <!-- Sincronizar ahora (Lote A7): visible en modo empleado con equipo.
-             Usa el selector de camino: empuja por WiFi local si hay canal
-             y si no, sincroniza por nube como respaldo. En modo solo no
-             existe: el jefe solo no ve UI de equipo. -->
-          <button
-            v-if="CUENTAS_EMPLEADOS_ACTIVO && cfg.modoEmpleado && red.hayEquipo"
-            class="h-btn"
-            @click="sincronizarAhoraEmpleado"
-            aria-label="Sincronizar ahora"
-          >
-            <icon name="refresh" :size="18" color="#fff"></icon>
-            <span>Sincronizar</span>
-          </button>
-        </div>
+        <button
+          v-if="configStore.busquedaGlobalActiva !== false && !modoEmpleadoEfectivo"
+          class="h-btn h-btn-icono"
+          @click="abrirBusquedaGlobal"
+          aria-label="Buscar"
+          title="Buscar"
+        >
+          <icon name="search" :size="18" color="#fff"></icon>
+        </button>
+        <button
+          v-if="CUENTAS_EMPLEADOS_ACTIVO && cfg.modoEmpleado && red.hayEquipo"
+          class="h-btn h-btn-icono"
+          @click="sincronizarAhoraEmpleado"
+          aria-label="Sincronizar ahora"
+          title="Sincronizar"
+        >
+          <icon name="refresh" :size="18" color="#fff"></icon>
+        </button>
       </header>
     </div>
 
@@ -684,19 +659,6 @@ function abrirBusquedaGlobal() {
 function ir(s: string, refId?: string) {
   ui.masAbierto = false;
   irA(router, s, refId);
-}
-
-// ===== TEMA =====
-function toggleTema() {
-  // Fija el contrario al visible (con «auto» deja de seguir al
-  // sistema; se vuelve a Automático en Ajustes → Pantalla).
-  configStore.toggleTema();
-  try {
-    document.documentElement.setAttribute('data-theme', configStore.temaEfectivo);
-  } catch {
-    // Best-effort (P2-B, 4.6): el tema ya quedó en la config y se
-    // reaplica al arrancar; el atributo es cosmético.
-  }
 }
 
 // ===== MODO EMPLEADO =====

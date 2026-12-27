@@ -130,32 +130,33 @@
   text-align: center;
 }
 
-/* Detalle expandido de una venta (captura 05-cambio-historial,
-   2026-12-24, 390 px): precio + Quitar/Devolver/Cambiar no caben
-   junto al nombre dentro de `.info` (la columna Repetir/Anular se
-   lleva su ancho) y sin envolver desbordaban sobre «Repetir». La
-   fila y las acciones envuelven, el nombre puede encoger y partir,
-   y la columna Repetir/Anular no se encoge: nada se solapa. */
+/* Detalle expandido de una venta: UNA línea por producto —nombre ×
+   cantidad, importe e iconos pequeños en fila— y tarjeta baja
+   (Alain 2026-12-27). El nombre encoge con puntos suspensivos antes
+   que envolver; importe e iconos nunca bajan de línea. */
 .hist-item-fila {
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
+  flex-wrap: nowrap;
+  gap: 0 0.4rem;
+  align-items: center;
+  padding: 0.15rem 0;
 }
 .hist-item-nombre {
-  flex: 1 1 7rem;
+  flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hist-item-acciones {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  /* Gap corto: a 390 px precio + los tres botones caben en una
-     fila envuelta bajo el nombre (con 0,4rem «Cambiar» caía solo
-     a una segunda fila por ~3 px). */
-  gap: 0 0.1rem;
+  gap: 0.25rem;
   margin-left: auto;
   min-width: 0;
+  flex-shrink: 0;
+  font-size: 0.85rem;
 }
 .hist-venta-acciones {
   flex-shrink: 0;
@@ -165,7 +166,8 @@
    Alain 2026-12-24, oleada 7.11 zona G): antes eran dos (o más)
    pastillas grandes con texto apiladas en columna a la derecha y la
    tarjeta salía ancha y alta. Ahora cada acción es un icono de
-   44×44 px (objetivo táctil completo, en px para que la fuente
+   36×36 px pequeños en fila (Alain 2026-12-27: los de 44 por
+   producto hacían la tarjeta inmensa; en px para que la fuente
    pequeña no lo encoja), uno al lado del otro, con la palabra corta
    en `title` y el nombre completo en `aria-label`. Mismo diseño
    anterior: pastilla clara con borde y radio de .link-btn; la
@@ -183,17 +185,17 @@
 }
 
 .hist-icon-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--card);
   border: 1.5px solid var(--brd-2);
-  border-radius: 0.65rem;
+  border-radius: 0.55rem;
   color: var(--pri-txt);
   cursor: pointer;
   font-family: inherit;
@@ -225,7 +227,7 @@
 }
 
 /* Icono con un número al lado (p. ej. «Ver abonos (3)» → ojo + 3):
-   el ancho crece lo justo, el alto sigue siendo 44 px. */
+   el ancho crece lo justo, el alto sigue siendo 36 px. */
 .hist-icon-btn.con-numero {
   width: auto;
   padding: 0 0.6rem;

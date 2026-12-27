@@ -69,13 +69,22 @@
         <div class="det u-29432b4c">Períodos cerrados anteriores:</div>
         <div class="u-9c2ab64c">
           <button
-            v-for="c in cierresOrdenados.slice(0, 6)"
+            v-for="c in cierresVisibles"
             :key="c.id"
             class="btn u-3efeec98"
             :class="rep.periodoActivo === c.id ? 'pri' : 'ghost'"
             @click="setPeriodoCierre(c)"
           >
             {{ c.periodo }}
+          </button>
+          <button
+            v-if="cierresOrdenados.length > 1"
+            class="btn ghost u-3efeec98"
+            :aria-expanded="periodosAbiertos"
+            @click="periodosAbiertos = !periodosAbiertos"
+          >
+            <icon name="chevron" :size="14"></icon>
+            {{ periodosAbiertos ? 'Mostrar menos' : `Mostrar resto (${cierresOrdenados.length - 1})` }}
           </button>
         </div>
       </div>
@@ -99,9 +108,8 @@
             <b class="u-b407bc04">{{ fmt(rep.resultado.neta) }}</b>
           </button>
         </div>
-        <button class="btn bad" @click="router.push({ name: 'caja', query: { abrir: 'retirar-ganancias' } })">
-          <icon name="dollar" :size="16" color="#fff"></icon> Retirar ganancias
-        </button>
+        <!-- Retirar ganancias vive en Caja (orden de Alain 2026-12-27):
+             aquí solo se consulta el cuadre. -->
         <!-- Frente 22 (135): la deuda es total viva (o la foto al
              cerrar), no «de esta ganancia»: la frase dice qué es. -->
         <div v-if="deudaTotalMostrada && deudaTotalMostrada.monto > 0" class="det u-32446baf">
@@ -286,46 +294,69 @@
           <div v-if="!cuadreVisible.length" class="empty u-7f03210f">
             {{ soloConMovimiento ? 'Sin productos con movimiento en el período.' : 'Sin productos en el período.' }}
           </div>
-          <div v-for="r in cuadreMostrado" :key="r.id" class="item u-0466be39">
-            <div class="u-bc650798">
+          <div v-for="r in cuadreMostrado" :key="r.id" class="item cuadre-prod">
+            <div class="cuadre-cab">
               <b>{{ r.nombre }}<span v-if="r.archivado"> (archivado)</span></b>
               <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
             </div>
-            <div class="u-e00cf3b6">
-              <div class="u-42a53c7d">
-                Compras: <b>{{ fmtCant(r.compras) }}</b> · costo c/u {{ fmt(r.costoCompra) }}
+            <!-- Izquierda COMPRAS, derecha VENTAS: cada columna con lo
+                 suyo, sin mezclar (Alain 2026-12-27). -->
+            <div class="cuadre-cols">
+              <div class="cuadre-col">
+                <div class="cuadre-tit"><icon name="bag" :size="13"></icon> Compras</div>
+                <div>
+                  Cantidad <b>{{ fmtCant(r.compras) }}</b>
+                </div>
+                <div>
+                  Costo c/u <b>{{ fmt(r.costoCompra) }}</b>
+                </div>
+                <div>
+                  Total <b class="neg">{{ fmt(r.comprasTotal) }}</b>
+                </div>
               </div>
-              <div class="u-42a53c7d">
-                Ventas: <b>{{ fmtCant(r.ventas) }}</b> · precio c/u {{ fmt(r.precioVenta) }}
-              </div>
-              <div class="u-42a53c7d">
-                Ingresos: <b class="pos">{{ fmt(r.ingresos) }}</b>
-              </div>
-              <div class="u-42a53c7d">
-                Costo: <b class="neg">{{ fmt(r.costo) }}</b>
-              </div>
-              <div class="u-42a53c7d">
-                Stock actual: <b>{{ fmtCant(r.stockFinal) }}</b>
-              </div>
-              <div class="u-42a53c7d">
-                Valor actual: <b>{{ fmt(r.valorInv) }}</b>
+              <div class="cuadre-col">
+                <div class="cuadre-tit"><icon name="cart" :size="13"></icon> Ventas</div>
+                <div>
+                  Cantidad <b>{{ fmtCant(r.ventas) }}</b>
+                </div>
+                <div>
+                  Precio c/u <b>{{ fmt(r.precioVenta) }}</b>
+                </div>
+                <div>
+                  Ingresos <b class="pos">{{ fmt(r.ingresos) }}</b>
+                </div>
+                <div>
+                  Costo vendido <b class="neg">{{ fmt(r.costo) }}</b>
+                </div>
               </div>
             </div>
-            <!-- Subfila de lote: línea larga con muchos datos; en un
-                 contenedor flex no debe recortarse (2026-12-09, hallazgo
-                 11: «stock 8 ($800.00» sin cerrar). min-width: 0 deja que
-                 el ítem flex se estreche y overflow-wrap parte la línea
-                 en vez de desbordarla. -->
-            <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det u-9c40b73e">
-              └ {{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }} · {{ fmt(sf.costo)
-              }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
-              ><span v-else> · sin ventas</span>
-              <span v-if="sf.cantVend"> · {{ fmtCant(sf.cantVend) }} vendidas</span>
-              <span v-if="sf.ingresos"> · ingresos {{ fmt(sf.ingresos) }}</span>
-              <span v-if="sf.costoVend"> · costo {{ fmt(sf.costoVend) }}</span>
-              <span v-if="sf.ganancia"> · ganancia {{ fmt(sf.ganancia) }}</span>
-              <span> · stock {{ fmtCant(sf.stockActual) }} ({{ fmt(sf.valorActual) }})</span>
+            <div class="cuadre-pie">
+              <span
+                ><icon name="package" :size="13"></icon> Stock <b>{{ fmtCant(r.stockFinal) }}</b> ·
+                {{ fmt(r.valorInv) }}</span
+              >
+              <button
+                v-if="r.subfilas.length"
+                class="link-btn cuadre-lotes-btn"
+                :aria-expanded="lotesAbiertos.has(r.id)"
+                @click="alternarLotes(r.id)"
+              >
+                <icon name="chevron" :size="13"></icon> Lotes ({{ r.subfilas.length }})
+              </button>
             </div>
+            <template v-if="lotesAbiertos.has(r.id)">
+              <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det cuadre-lote">
+                {{ sf.sinDesglose ? 'Sin FIFO' : 'Lote ' + (i + 1) }} · costo {{ fmt(sf.costo)
+                }}<span v-if="sf.precio !== null"> → precio {{ fmt(sf.precio) }}</span
+                ><span v-else> · sin ventas</span>
+                <span v-if="sf.comprasCant"> · compradas {{ fmtCant(sf.comprasCant) }}</span>
+                <span v-if="sf.cantVend"> · vendidas {{ fmtCant(sf.cantVend) }}</span>
+                <span v-if="sf.ingresos"> · ingresos {{ fmt(sf.ingresos) }}</span>
+                <span v-if="sf.costoVend"> · costo vendido {{ fmt(sf.costoVend) }}</span>
+                <span v-if="sf.ganancia"> · ganancia {{ fmt(sf.ganancia) }}</span>
+                <span> · stock {{ fmtCant(sf.stockActual) }} ({{ fmt(sf.valorActual) }})</span>
+              </div>
+            </template>
           </div>
           <div v-if="cuadreHayMas" class="hist-mas">
             <button class="link-btn" @click="pagCuadre.mostrarMas()">
@@ -767,7 +798,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
 import { plural } from '../utils/texto';
@@ -789,7 +820,6 @@ import { fmtVariacion } from '../services/comparacion';
 import { db } from '../db';
 import { regenerarAsientos } from '../services/libroDiario';
 
-const router = useRouter();
 const configStore = useConfigStore();
 const cierresStore = useCierresStore();
 // Dormir de verdad (ADR-0015): el store de turnos solo se carga si
@@ -827,6 +857,19 @@ const {
   totalesRango,
 } = useCuadre();
 
+// Lista de períodos cerrados plegada (orden de Alain 2026-12-27):
+// se ve el más reciente y «Mostrar resto» despliega los demás. Si el
+// período elegido no es el primero, se queda visible aunque esté
+// plegada, para no esconder qué se está mirando.
+const periodosAbiertos = ref(false);
+const cierresVisibles = computed(() => {
+  if (periodosAbiertos.value) return cierresOrdenados.value;
+  const visibles = cierresOrdenados.value.slice(0, 1);
+  const elegido = cierresOrdenados.value.find((c) => c.id === rep.periodoActivo);
+  if (elegido && !visibles.includes(elegido)) visibles.push(elegido);
+  return visibles;
+});
+
 // ===== COSTO / GANANCIA CON DESGLOSE =====
 // Un solo selector «Por ventas / Por productos» cambia el desglose de
 // AMBOS botones (costo y ganancia).
@@ -840,6 +883,15 @@ const modoDesglose = ref<'ventas' | 'productos'>('productos');
 // únicamente los productos con compras o ventas en el período; por
 // defecto activo.
 const cuadreProductoAbierto = ref(false);
+// Lotes plegados por producto: la tarjeta se ve compacta y el detalle
+// FIFO solo sale al tocar «Lotes (n)» (Alain 2026-12-27).
+const lotesAbiertos = ref<ReadonlySet<string>>(new Set());
+function alternarLotes(id: string): void {
+  const s = new Set(lotesAbiertos.value);
+  if (s.has(id)) s.delete(id);
+  else s.add(id);
+  lotesAbiertos.value = s;
+}
 const soloConMovimiento = ref(true);
 const cuadreVisible = computed(() => {
   const c = rep.resultado?.cuadre ?? [];
@@ -980,3 +1032,60 @@ onMounted(async () => {
   }
 });
 </script>
+
+<style scoped>
+.cuadre-prod {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  padding: 0.55rem 0.7rem;
+}
+.cuadre-cab {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+}
+.cuadre-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.2rem 0.8rem;
+  font-size: 0.78rem;
+}
+.cuadre-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.cuadre-col + .cuadre-col {
+  border-left: 1px solid var(--borde, rgb(127 127 127 / 25%));
+  padding-left: 0.8rem;
+}
+.cuadre-tit {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+}
+.cuadre-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+}
+.cuadre-lotes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 32px;
+}
+.cuadre-lote {
+  overflow-wrap: anywhere;
+}
+</style>

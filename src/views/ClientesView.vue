@@ -207,10 +207,42 @@
             autocapitalize="words"
           />
         </div>
-        <p class="texto-08 u-4b809045">
-          Solo aparecen personas que deben algo o han debido: el directorio es solo para fiados, no para cada comprador
-          en efectivo.
-        </p>
+        <button type="button" class="btn pri" :aria-expanded="nuevoAbierto" @click="nuevoAbierto = !nuevoAbierto">
+          <icon name="plus" :size="16" color="#fff"></icon> Nuevo cliente
+        </button>
+        <div v-if="nuevoAbierto">
+          <label class="fld-label" for="nuevo-cliente-nombre">Nombre</label>
+          <input
+            id="nuevo-cliente-nombre"
+            v-model="nuevo.nombre"
+            type="text"
+            maxlength="80"
+            placeholder="Nombre"
+            autocomplete="off"
+            autocapitalize="words"
+          />
+          <label class="fld-label" for="nuevo-cliente-telefono">Teléfono (opcional)</label>
+          <input
+            id="nuevo-cliente-telefono"
+            v-model="nuevo.telefono"
+            type="tel"
+            maxlength="30"
+            placeholder="Teléfono"
+            autocomplete="tel"
+          />
+          <label class="fld-label" for="nuevo-cliente-notas">Notas (opcional)</label>
+          <input
+            id="nuevo-cliente-notas"
+            v-model="nuevo.notas"
+            type="text"
+            maxlength="500"
+            placeholder="Notas"
+            autocomplete="off"
+          />
+          <button type="button" class="btn ok" :disabled="creando || !nuevo.nombre.trim()" @click="crearManual">
+            {{ creando ? 'Guardando…' : 'Guardar cliente' }}
+          </button>
+        </div>
       </div>
 
       <!-- PROPUESTA DE UNIÓN (oleada 2): nombres que solo difieren en
@@ -383,6 +415,23 @@ onMounted(async () => {
 
 // ===== BÚSQUEDA (local a la vista) =====
 const busq = ref('');
+const nuevoAbierto = ref(false);
+const creando = ref(false);
+const nuevo = ref({ nombre: '', telefono: '', notas: '' });
+async function crearManual() {
+  creando.value = true;
+  try {
+    const c = await clientesStore.crearCliente(nuevo.value.nombre, nuevo.value.telefono, nuevo.value.notas);
+    nuevo.value = { nombre: '', telefono: '', notas: '' };
+    nuevoAbierto.value = false;
+    toastMsg('Cliente guardado: ' + c.nombre, TOAST.OK);
+    abrirFicha(c.id);
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e, 'No se pudo guardar el cliente'), TOAST.BAD);
+  } finally {
+    creando.value = false;
+  }
+}
 const deudoresFiltrados = computed(() => filtrar(clientesStore.deudores));
 const sinDeudaFiltrados = computed(() => filtrar(clientesStore.sinDeuda));
 // SIMPLIFICAR 16 (2026-12-22): paginación 20/pág + «Mostrar más»

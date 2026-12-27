@@ -161,14 +161,13 @@ afterAll(() => {
 });
 
 describe('orden de anaquel y borrador local', () => {
-  it('con existencia primero (alfabético), sin existencia al final, archivados fuera; el orden guardado manda', async () => {
+  it('solo con existencia (alfabético), agotados y archivados fuera; el orden guardado manda (Alain 2026-12-27)', async () => {
     await sembrarBase();
     const datos = await leerDatosConteo();
-    expect(ordenarParaConteo(datos.productos, datos.lotes)).toEqual(['p-azucar', 'p-cafe', 'p-sal']);
+    expect(ordenarParaConteo(datos.productos, datos.lotes)).toEqual(['p-azucar', 'p-cafe']);
     expect(ordenarParaConteo(datos.productos, datos.lotes, ['p-cafe', 'p-azucar', 'p-sal'])).toEqual([
       'p-cafe',
       'p-azucar',
-      'p-sal',
     ]);
   });
 
@@ -178,17 +177,13 @@ describe('orden de anaquel y borrador local', () => {
     const productoAntes = await db.productos.get('p-cafe');
     await db.cambios.clear();
     await moverEnOrdenConteo(borrador, 'p-cafe', -1);
-    expect(borrador.orden).toEqual(['p-cafe', 'p-azucar', 'p-sal']);
+    expect(borrador.orden).toEqual(['p-cafe', 'p-azucar']);
     expect(await db.productos.get('p-cafe')).toEqual(productoAntes);
     expect(await db.cambios.where('tabla').equals('productos').count()).toBe(0);
     // El orden aprendido se reutiliza en la sesión siguiente.
     const datos = await leerDatosConteo();
     const { leerOrdenAnaquel } = await import('../src/services/conteo');
-    expect(ordenarParaConteo(datos.productos, datos.lotes, await leerOrdenAnaquel())).toEqual([
-      'p-cafe',
-      'p-azucar',
-      'p-sal',
-    ]);
+    expect(ordenarParaConteo(datos.productos, datos.lotes, await leerOrdenAnaquel())).toEqual(['p-cafe', 'p-azucar']);
   });
 
   it('pausa: teclear, cerrar y reabrir deja el borrador intacto con progreso; descartar no escribe ajustes', async () => {
@@ -198,7 +193,7 @@ describe('orden de anaquel y borrador local', () => {
     const releido = await leerBorradorConteo();
     expect(releido.sesionId).toBe('sesion-1');
     expect(releido.entradas['p-cafe']).toMatchObject({ contado: 18, esperado: 20 });
-    expect(progresoConteo(releido)).toEqual({ total: 3, contados: 1, pendientes: 2 });
+    expect(progresoConteo(releido)).toEqual({ total: 2, contados: 1, pendientes: 1 });
     await descartarBorradorConteo();
     expect(await leerBorradorConteo()).toBeNull();
     expect(await db.ajustes.count()).toBe(0);
@@ -220,7 +215,7 @@ describe('aplicar: diferencias, dinero y rastro', () => {
     const borrador = await nuevoBorrador();
     await registrarContado(borrador, 'p-cafe', 17, HORA_CONTEO()); // faltan 3 @ FIFO $1
     await registrarContado(borrador, 'p-azucar', 7, HORA_CONTEO()); // sobran 2, costo precargado $2
-    // p-sal sin contar: no se le toca nada.
+    // p-sal agotada no entra en la lista: no se le toca nada.
     const datos = await leerDatosConteo();
     const revision = revisarConteo(borrador, datos);
     expect(revision).toMatchObject({
@@ -228,7 +223,7 @@ describe('aplicar: diferencias, dinero y rastro', () => {
       sobranUnidades: 2,
       valorFaltante: 3,
       valorSobrante: 4,
-      sinContar: 1,
+      sinContar: 0,
     });
     const filaAzucar = revision.filas.find((f) => f.productoId === 'p-azucar');
     expect(filaAzucar.costoSugerido).toBe(2);
@@ -236,7 +231,7 @@ describe('aplicar: diferencias, dinero y rastro', () => {
 
     const r = await aplicarConteo(borrador, registrar);
     expect(r.aplicados).toHaveLength(2);
-    expect(r).toMatchObject({ faltanUnidades: 3, sobranUnidades: 2, valorFaltante: 3, valorSobrante: 4, restantes: 1 });
+    expect(r).toMatchObject({ faltanUnidades: 3, sobranUnidades: 2, valorFaltante: 3, valorSobrante: 4, restantes: 0 });
     expect(await stock('p-cafe')).toBe(17);
     expect(await stock('p-azucar')).toBe(7);
     expect(await stock('p-sal')).toBe(0);
@@ -275,9 +270,10 @@ describe('aplicar: diferencias, dinero y rastro', () => {
     // Resumen desde los ajustes, sin borrador de por medio.
     const resumen = await resumenConteoAplicado('sesion-1');
     expect(resumen).toMatchObject({ faltanUnidades: 3, sobranUnidades: 2, valorFaltante: 3, valorSobrante: 4 });
-    // El borrador se queda solo con el pendiente.
+    // Sin pendientes con existencia, el borrador queda vacío
+    // (la Sal agotada ya no entra en la lista, Alain 2026-12-27).
     const releido = await leerBorradorConteo();
-    expect(releido.orden).toEqual(['p-sal']);
+    expect(releido).toBeNull();
   });
 
   it('contar sin diferencias no escribe ajuste; diferencia ≤0,001 en por peso tampoco', async () => {
@@ -355,7 +351,7 @@ describe('aplicar: diferencias, dinero y rastro', () => {
     expect(await stock('p-cafe')).toBe(10);
     expect(await stock('p-azucar')).toBe(4);
     const releido = await leerBorradorConteo();
-    expect(releido.orden).toEqual(['p-cafe', 'p-sal']);
+    expect(releido.orden).toEqual(['p-cafe']);
     expect(releido.entradas['p-cafe'].contado).toBe(5);
   });
 
@@ -792,17 +788,17 @@ describe('superficie: conteo ciego, marca y PIN al aplicar', () => {
       .trigger('click');
     await flushPromises();
     expect(w.text()).toContain('Café');
-    expect(w.text()).not.toContain('La app espera');
+    expect(w.text()).not.toContain('Esperado:');
     expect(w.find('.conteo-tarjeta').text()).not.toContain('37');
     const interruptor = w.find('.conteo-ver-esperado input');
     await interruptor.setValue(true);
-    expect(w.text()).toContain('La app espera 37');
+    expect(w.text()).toContain('Esperado: 37');
     await interruptor.setValue(false);
 
     await w.find('#conteo-contado').setValue('29');
-    await boton(w, 'Siguiente').trigger('click');
+    await boton(w, 'Siguiente →').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('✓ Contado: 29');
+    expect(w.text()).toContain('✓ 29');
     const releido = await leerBorradorConteo();
     expect(releido.entradas['p-cafe']).toMatchObject({ contado: 29, esperado: 37 });
     expect(borrador.sesionId).toBe('sesion-1');
@@ -820,7 +816,7 @@ describe('superficie: conteo ciego, marca y PIN al aplicar', () => {
 
     const w = montar({ abrirContando: true });
     await flushPromises();
-    await boton(w, 'Revisar diferencias').trigger('click');
+    await boton(w, 'Revisar').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('Faltan 3');
     await boton(w, 'Aplicar el conteo').trigger('click');

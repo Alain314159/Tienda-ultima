@@ -5,7 +5,7 @@
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box u-acb48b4e">
-        <DialogTitle as="div" class="modal-title"><icon name="search" :size="20"></icon> Buscar</DialogTitle>
+        <DialogTitle as="div" class="modal-title"><icon name="search" :size="16"></icon> Buscar</DialogTitle>
         <DialogDescription class="sr-only"
           >Busca productos, clientes, ventas, gastos, compras y fiados en toda la app.</DialogDescription
         >

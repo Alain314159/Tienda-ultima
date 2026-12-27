@@ -21,7 +21,7 @@
           "
           @click="cambiar(tienda)"
         >
-          <icon name="store" :size="20"></icon>
+          <icon name="store" :size="16"></icon>
           <span class="tiendas-txt">
             <b>{{ nombreVisible(tienda) }}</b>
             <small>{{ detalle(tienda) }}</small>

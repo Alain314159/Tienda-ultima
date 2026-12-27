@@ -2,7 +2,7 @@
  * Oleada 7.11 zona G (orden de Alain 2026-12-24): en las tarjetas de
  * historiales había dos botones grandísimos apilados; ahora son
  * iconos uno al lado del otro, con la palabra corta en `title`, el
- * nombre completo en `aria-label` y objetivo táctil de 44×44 px.
+ * nombre completo en `aria-label` y icono pequeño de 36×36 px (Alain 2026-12-27).
  * Superficie: DOM montado de la venta + reglas CSS + que ningún
  * historial (ventas, compras, gastos/caja, fiados/abonos, ajustes,
  * arqueos, cierres, turnos) conserve la pastilla con texto.
@@ -46,7 +46,7 @@ describe('historiales: acciones como iconos en fila (7.11 zona G)', () => {
     expect(w.find('.hist-venta-acciones').classes()).toContain('hist-acciones');
   });
 
-  it('CSS: fila, 44×44 px en px (la fuente pequeña no lo encoge) y envoltura sin aplastar el texto', () => {
+  it('CSS: fila, 36×36 px en px (la fuente pequeña no lo encoge) y envoltura sin aplastar el texto', () => {
     const css = leer('src', 'styles', 'historial-stock.css');
     const regla = (selector) => {
       const m = css.match(new RegExp('\\.' + selector + '\\s*\\{([^}]*)\\}'));
@@ -54,10 +54,13 @@ describe('historiales: acciones como iconos en fila (7.11 zona G)', () => {
       return m[1];
     };
     expect(regla('hist-acciones')).toContain('flex-direction: row');
-    expect(regla('hist-icon-btn')).toContain('width: 44px');
-    expect(regla('hist-icon-btn')).toContain('height: 44px');
-    expect(regla('hist-icon-btn')).toContain('min-width: 44px');
-    expect(regla('hist-icon-btn')).toContain('min-height: 44px');
+    expect(regla('hist-icon-btn')).toContain('width: 36px');
+    expect(regla('hist-icon-btn')).toContain('height: 36px');
+    expect(regla('hist-icon-btn')).toContain('min-width: 36px');
+    expect(regla('hist-icon-btn')).toContain('min-height: 36px');
+    // Detalle de venta: una línea por producto, sin envolver.
+    expect(regla('hist-item-fila')).toContain('flex-wrap: nowrap');
+    expect(regla('hist-item-nombre')).toContain('text-overflow: ellipsis');
     expect(regla('item-fiado-hist')).toContain('flex-wrap: wrap');
     expect(regla('item-hist-envuelve')).toContain('flex-wrap: wrap');
   });

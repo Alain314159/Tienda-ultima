@@ -288,9 +288,10 @@ describe('formularios con etiqueta asociada (5.3)', () => {
     useUIStore().cobroAbierto = true;
     const w = await montar(VentasView);
     expect(camposSinNombre(w)).toEqual([]);
-    // El dinero recibido tiene su etiqueta visible (2.2) e indica que es
-    // opcional (2026-12-01): vacío = pago exacto.
-    expect(w.find('label[for="cobro-recibido"]').text()).toBe('Recibido (opcional)');
+    // Cobro simple (Alain 2026-12-27): sin Recibido ni chips, contar
+    // billetes basta; sin contar = exacto.
+    expect(w.find('#cobro-recibido').exists()).toBe(false);
+    expect(w.text()).toContain('Contar billetes');
     w.unmount();
   });
 

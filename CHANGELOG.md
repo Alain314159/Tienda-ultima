@@ -12,6 +12,13 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.12.1] - 2026-12-27
+
+### Changed
+
+- **Resúmenes compacto (Alain 2026-12-27):** fuera el botón «Retirar ganancias» del cuadre por período (vive en Caja); de los períodos cerrados se ve el más reciente y «Mostrar resto» despliega los demás. Cuadre por producto en tarjeta baja: izquierda Compras (cantidad, costo c/u, total pagado), derecha Ventas (cantidad, precio c/u, ingresos, costo vendido), stock al pie y lotes FIFO plegados tras «Lotes (n)». Iconos de historiales de 44 a 36 px en toda la app y detalle de venta en una línea por producto (nombre × cantidad, importe, iconos en fila). Conteo solo con existencia por defecto y «Buscar producto» en revisión (también agotados, físico a diferencias); densidad segunda pasada en toda la app; Cantidad y Precio del carrito alineados a 44 px; Comprar de agotados como icono y secundarias cortas; última compra inequívoca «cantidad × costo c/u = total»; Más vendidos fuera de Ventas; cobro solo contar billetes (sin Recibido ni chips, falta/devolver, fiar falta); cabecera solo nombre, sesión e icono buscar (Ajustes en Más, tema en Ajustes → Pantalla); contacto por defecto vacío verificado. Tests: `tests/resumenes-ui.test.js`, `tests/historiales-iconos-711.test.js`, `tests/conteo-fisico.test.js`, `tests/densidad-global.test.js`, `tests/precios-oleada-calma.test.js`. No probado en teléfono real.
+- **PDF Gemini v7.12.0 verificado:** BUG-01 texto blanco sobre rojo (`.neg` lo pintaba rojo oscuro); BUG-02 checkbox/radio ya no heredan ancho de campo; BUG-04 hoja Más con tope y scroll; BUG-05 Volver con padding; BUG-06 Clientes sin salto; BUG-09 fuera texto de GitHub; MEJ-01 crear cliente manual (nombre/teléfono/notas). BUG-03/07/08 no confirmados (botón cabecera retirado con Ajustes en Más, aria-expanded dinámico, fechas es-ES; el selector nativo de fecha lo pinta el navegador). MEJ-02 datos de prueba fuera: mezclaría demo con tienda real/sync/respaldo sin aislamiento reversible seguro. Tests: `tests/pdf-gemini-7121.test.js`.
+
 ## [7.12.0] - 2026-12-24
 
 ### Fixed
