@@ -26,7 +26,7 @@
         @input="alCambiar(d, ($event.target as HTMLInputElement).value)"
         autocomplete="off"
       />
-      <button type="button" class="link-btn u-96049136" :aria-label="'Sumar un billete de ' + fmt(d)" @click="sumar(d)">
+      <button type="button" class="link-btn u-96049136" :aria-label="'+1 billete de ' + fmt(d)" @click="sumar(d)">
         +1
       </button>
       <span class="denom-sub">{{ fmt(d * (n(conteo[d]) || 0)) }}</span>
