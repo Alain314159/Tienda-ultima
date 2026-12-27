@@ -218,7 +218,6 @@
             type="text"
             maxlength="80"
             placeholder="Nombre"
-            autocomplete="off"
             autocorrect="on"
             autocapitalize="words"
           />
@@ -238,7 +237,6 @@
             type="text"
             maxlength="500"
             placeholder="Notas"
-            autocomplete="off"
             autocorrect="on"
             autocapitalize="sentences"
           />

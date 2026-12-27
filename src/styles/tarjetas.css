@@ -437,3 +437,10 @@ input[type='radio'] {
 .balance .sub {
   color: inherit;
 }
+
+input:not([type='checkbox']):not([type='radio']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--pri-txt);
+  outline-offset: 1px;
+}

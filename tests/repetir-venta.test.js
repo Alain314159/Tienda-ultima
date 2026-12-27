@@ -327,7 +327,7 @@ describe('HistorialVentaItem: botón Repetir', () => {
     };
     expect(regla('hist-item-fila')).toContain('flex-wrap: nowrap');
     expect(regla('hist-item-nombre')).toContain('min-width: 0');
-    expect(regla('hist-item-nombre')).toContain('overflow-wrap: anywhere');
+    expect(regla('hist-item-nombre')).toContain('text-overflow: ellipsis');
     expect(regla('hist-item-acciones')).toContain('flex-wrap: nowrap');
     expect(regla('hist-item-acciones')).toContain('min-width: 0');
     expect(regla('hist-venta-acciones')).toContain('flex-shrink: 0');
