@@ -93,7 +93,7 @@ vi.mock('../src/utils/toast', () => ({
   toastMsg: mocks.toastMsg,
 }));
 
-import StatusPanel from '../src/components/StatusPanel.vue';
+import FilaActualizaciones from '../src/components/FilaActualizaciones.vue';
 import AppIcon from '../src/components/AppIcon.vue';
 import { useUIStore } from '../src/stores/useUIStore';
 
@@ -128,7 +128,7 @@ function estadoInicial() {
 }
 
 function montar() {
-  return mount(StatusPanel, {
+  return mount(FilaActualizaciones, {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
 }
@@ -172,7 +172,7 @@ describe('O3: el panel muestra el estado OTA', () => {
     mocks.estadoOta.value.ultimaComprobacion = '2026-12-07T12:00:00.000Z';
     const w = montar();
     await flushPromises();
-    expect(w.text()).toContain('6.0.0 (bundle OTA 6.1.0)');
+    expect(w.text()).toContain('Instalada: 6.0.0 (actualización 6.1.0)');
     expect(w.text()).not.toContain('nunca');
     w.unmount();
   });
@@ -195,8 +195,7 @@ describe('O3: el panel muestra el estado OTA', () => {
     mocks.nativo = false;
     const w = montar();
     await flushPromises();
-    expect(w.text()).toContain('solo funcionan en la app instalada (APK)');
-    expect(w.text()).toContain('Web (navegador)');
+    expect(w.text()).toContain('en el navegador se actualiza sola al recargar');
     w.unmount();
   });
 
@@ -208,13 +207,13 @@ describe('O3: el panel muestra el estado OTA', () => {
     expect(boton(w, 'Descargar actualización')).toBeNull();
     expect(boton(w, 'Volver a la versión anterior')).toBeNull();
     // La explicación sí queda: en web la app se actualiza al recargar.
-    expect(w.text()).toContain('En el navegador la app se actualiza sola');
+    expect(w.text()).toContain('en el navegador se actualiza sola');
     w.unmount();
   });
 });
 
 describe('O3: buscar actualizaciones', () => {
-  it('encuentra la 6.1.0 y ofrece descargarla', async () => {
+  it('encuentra la 6.1.0 y la descarga en el mismo flujo, sin Ver detalles', async () => {
     // El mock replica el efecto real: al haber actualización, el estado
     // queda como disponible (la real lo hace dentro de comprobarActualizacion).
     mocks.comprobarActualizacion.mockImplementation(async () => {
@@ -227,9 +226,10 @@ describe('O3: buscar actualizaciones', () => {
     await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
     expect(mocks.comprobarActualizacion).toHaveBeenCalledWith({ forzar: true });
-    expect(w.text()).toContain('Versión 6.1.0');
-    expect(w.text()).toContain('1.2 MB');
-    expect(boton(w, 'Descargar actualización')).not.toBeNull();
+    expect(mocks.descargarActualizacion).toHaveBeenCalledWith(MANIFIESTO, { permitirDatos: false });
+    expect(w.text()).toContain('Actualización lista');
+    expect(boton(w, 'Descargar actualización')).toBeNull();
+    expect(boton(w, 'Ver detalles')).toBeNull();
     w.unmount();
   });
 
@@ -238,7 +238,7 @@ describe('O3: buscar actualizaciones', () => {
     await flushPromises();
     await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('ya está actualizada');
+    expect(w.text()).toContain('Ya tienes la última versión');
     expect(boton(w, 'Descargar actualización')).toBeNull();
     w.unmount();
   });
@@ -249,7 +249,7 @@ describe('O3: buscar actualizaciones', () => {
     await flushPromises();
     await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('exige reinstalar el APK');
+    expect(w.text()).toContain('exige reinstalar la app');
     w.unmount();
   });
 });
@@ -258,12 +258,13 @@ describe('O3: descargar, pausar y reanudar', () => {
   it('descarga OK: avisa que se aplicará al reiniciar', async () => {
     mocks.manifiestoGuardado.mockResolvedValue(MANIFIESTO);
     mocks.estadoOta.value.disponible = true;
+    mocks.comprobarActualizacion.mockResolvedValue({ disponible: true, manifiesto: MANIFIESTO });
     const w = montar();
     await flushPromises();
-    await boton(w, 'Descargar actualización')?.trigger('click');
+    await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
     expect(mocks.descargarActualizacion).toHaveBeenCalledWith(MANIFIESTO, { permitirDatos: false });
-    expect(w.text()).toContain('se aplicará al reiniciar');
+    expect(w.text()).toContain('se aplicará al cerrar y abrir');
     expect(mocks.toastMsg).toHaveBeenCalled();
     w.unmount();
   });
@@ -305,10 +306,11 @@ describe('O3: descargar, pausar y reanudar', () => {
   it('si se corta la red, avisa que quedó guardada para reanudar', async () => {
     mocks.manifiestoGuardado.mockResolvedValue(MANIFIESTO);
     mocks.estadoOta.value.disponible = true;
+    mocks.comprobarActualizacion.mockResolvedValue({ disponible: true, manifiesto: MANIFIESTO });
     mocks.descargarActualizacion.mockResolvedValue({ ok: false, motivo: 'red' });
     const w = montar();
     await flushPromises();
-    await boton(w, 'Descargar actualización')?.trigger('click');
+    await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
     expect(w.text()).toContain('quedó guardada para reanudar');
     w.unmount();
@@ -319,37 +321,39 @@ describe('O3: datos móviles (pregunta solo con el ajuste activo)', () => {
   it('pregunta en el panel; Sí descarga con datos, No lo rechaza y queda guardado', async () => {
     mocks.manifiestoGuardado.mockResolvedValue(MANIFIESTO);
     mocks.estadoOta.value.disponible = true;
+    mocks.comprobarActualizacion.mockResolvedValue({ disponible: true, manifiesto: MANIFIESTO });
     mocks.descargarActualizacion
       .mockResolvedValueOnce({ ok: false, motivo: 'necesita-permiso-datos' })
       .mockResolvedValueOnce({ ok: true, bundleId: '6.1.0' });
     const w = montar();
     await flushPromises();
-    await boton(w, 'Descargar actualización')?.trigger('click');
+    await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Descargar con datos móviles');
-    expect(w.text()).toContain('1.2 MB');
+    expect(w.text()).toContain('se descargaría con datos móviles');
+    expect(w.text()).toContain('1,2 MB');
     // Sí: descarga con datos.
     await boton(w, 'Sí, descargar')?.trigger('click');
     await flushPromises();
     expect(mocks.descargarActualizacion).toHaveBeenCalledWith(MANIFIESTO, { permitirDatos: true });
-    expect(w.text()).toContain('se aplicará al reiniciar');
+    expect(w.text()).toContain('se aplicará al cerrar y abrir');
     w.unmount();
   });
 
   it('No: guarda el rechazo y no vuelve a ofrecer descargar con datos', async () => {
     mocks.manifiestoGuardado.mockResolvedValue(MANIFIESTO);
     mocks.estadoOta.value.disponible = true;
+    mocks.comprobarActualizacion.mockResolvedValue({ disponible: true, manifiesto: MANIFIESTO });
     mocks.descargarActualizacion.mockResolvedValue({ ok: false, motivo: 'necesita-permiso-datos' });
     const w = montar();
     await flushPromises();
-    await boton(w, 'Descargar actualización')?.trigger('click');
+    await boton(w, 'Buscar actualizaciones')?.trigger('click');
     await flushPromises();
     await boton(w, 'No, ahora no')?.trigger('click');
     await flushPromises();
     expect(mocks.rechazarDescargaDatos).toHaveBeenCalledWith('6.1.0');
-    expect(w.text()).toContain('no se descargará con datos móviles');
+    expect(w.text()).toContain('No se descargará con datos móviles');
     expect(w.text()).toContain('cuando haya conexión WiFi');
-    expect(w.text()).not.toContain('Descargar con datos móviles');
+    expect(w.text()).not.toContain('¿Desea');
     w.unmount();
   });
 });

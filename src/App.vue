@@ -300,13 +300,6 @@
       "
       @restore="backup.onRestoreBackup"
     />
-    <StatusPanel
-      v-if="ui.statusPanelAbierto"
-      @close="
-        ui.statusPanelAbierto = false;
-        ui.ajustesAbierto = true;
-      "
-    />
   </div>
 </template>
 
@@ -383,25 +376,6 @@ import { toastMsg } from './utils/toast';
 import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
 import { leerRegistro, tiendaCargada } from './services/registroTiendas';
 import { CLAVE_CARRITO } from './stores/ventas/carrito';
-
-// El chunk del panel (con OTA) no va en el precache web: la primera
-// apertura sin internet no puede cargarlo. Sin onError, el panel
-// simplemente no aparecía y el flag quedaba encendido; ahora avisa y
-// se puede reintentar cuando vuelva la conexión.
-const StatusPanel = defineAsyncComponent({
-  loader: () => import('./components/StatusPanel.vue'),
-  onError: (e, _retry, fail) => {
-    console.warn('App: no cargó el panel de estado', e);
-    toastMsg(
-      'No se pudo abrir el panel de estado: hace falta internet la primera vez. Inténtalo con conexión.',
-      TOAST.WARN
-    );
-    const ui = useUIStore();
-    ui.statusPanelAbierto = false;
-    ui.ajustesAbierto = true;
-    fail();
-  },
-});
 
 defineOptions({ name: 'App' });
 
@@ -717,7 +691,6 @@ function alEntrarModoEmpleado() {
   ui.cuentaAbierta = false;
   ui.syncAbierto = false;
   ui.backupPanelAbierto = false;
-  ui.statusPanelAbierto = false;
   ui.busquedaGlobalAbierta = false;
   // La pila del botón atrás se limpia a Ventas: ahí atrás minimiza, no
   // vuelve a las secciones del jefe que el empleado no puede ver.

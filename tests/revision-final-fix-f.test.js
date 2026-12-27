@@ -60,16 +60,6 @@ describe('FIX-F R5 P6: manifiesto PWA', () => {
   });
 });
 
-describe('FIX-F R5 P5: sección GitHub del panel', () => {
-  it('sin token la sección se deshabilita con mensaje, sin error rojo', () => {
-    const panel = leer('src/components/StatusPanel.vue');
-    expect(panel).toContain('ghDisponible');
-    expect(panel).toContain('no está disponible en esta compilación');
-    expect(panel).toContain('v-if="ghDisponible"');
-    expect(panel).not.toContain('Token de GitHub no configurado');
-  });
-});
-
 describe('FIX-F R5 P7: App.vue sin useOnline', () => {
   it('App.vue usa el servicio de conectividad; useOnline solo vive ahí (rama web)', () => {
     const app = leer('src/App.vue');

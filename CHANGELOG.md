@@ -12,6 +12,12 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.12.3] - 2026-12-27
+
+### Fixed
+
+- **Actualizaciones, una sola acción (Alain 2026-12-27):** en Ajustes → Mantenimiento queda solo «Buscar actualizaciones», que comprueba y, si hay una nueva, la descarga en el mismo flujo con estado visible (comprobando, descargando con progreso, lista, sin internet o fallo). Fuera «Ver detalles» y el panel duplicado; los detalles de estado (instalada/bundle, última comprobación, último fallo, rollback, pausar/reanudar, volver a la anterior) viven en la misma sección. Antes «Buscar» solo comprobaba y descargar estaba en el otro panel: parecía no funcionar. Tests: `tests/actualizaciones-ajustes.test.js`, `tests/ota-lote-o3.test.js`. No probado en teléfono real.
+
 ## [7.12.2] - 2026-12-27
 
 ### Changed

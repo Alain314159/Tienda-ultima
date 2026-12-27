@@ -38,7 +38,6 @@ export const useUIStore = defineStore('ui', () => {
   const shareSheetAbierto = ref(false);
   const busquedaGlobalAbierta = ref(false);
   const backupPanelAbierto = ref(false);
-  const statusPanelAbierto = ref(false);
   const umbralesAbierto = ref(false);
   // Sección abierta dentro de Ajustes (menú de 6 secciones + Borrar todos los datos aparte, W5 2026-12-09: la 7.ª 'sección' del rediseño era Borrar, que es una acción, no una sección):
   // null = el menú; si no, la pantalla de esa sección. Vive aquí (y no
@@ -229,7 +228,6 @@ export const useUIStore = defineStore('ui', () => {
       shareSheetAbierto.value ||
       busquedaGlobalAbierta.value ||
       backupPanelAbierto.value ||
-      statusPanelAbierto.value ||
       umbralesAbierto.value ||
       cuentaAbierta.value ||
       syncAbierto.value ||
@@ -429,10 +427,6 @@ export const useUIStore = defineStore('ui', () => {
     }
     if (backupPanelAbierto.value) {
       backupPanelAbierto.value = false;
-      return 'cerrado';
-    }
-    if (statusPanelAbierto.value) {
-      statusPanelAbierto.value = false;
       return 'cerrado';
     }
     if (umbralesAbierto.value) {
@@ -682,7 +676,6 @@ export const useUIStore = defineStore('ui', () => {
     shareSheetAbierto,
     busquedaGlobalAbierta,
     backupPanelAbierto,
-    statusPanelAbierto,
     umbralesAbierto,
     ajustesSeccion,
     cobroAbierto,

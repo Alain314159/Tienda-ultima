@@ -267,11 +267,9 @@ test('A-P3: el × de BackupPanel tiene nombre accesible y Mantenimiento muestra 
   await expect(page.locator('.modal-box', { hasText: 'Última copia en este teléfono' })).toHaveCount(0);
   // Al cerrar el panel se vuelve a la sección Datos y seguridad.
   await expect(page.locator('.modal-box [data-seccion="datos"]')).toBeVisible();
-  // Superficie nueva (oleada 2): Mantenimiento ya no tiene botón
-  // «Abrir» al StatusPanel; lleva la fila Actualizaciones con la
-  // versión puesta. En web dice que se actualiza sola al recargar
-  // (Buscar/Ver detalles son del APK; el × del StatusPanel lo cubre
-  // tests/accesibilidad-r12.test.js).
+  // Mantenimiento lleva la sección Actualizaciones con una sola
+  // acción («Buscar actualizaciones», solo APK) y sin panel duplicado.
+  // En web dice que se actualiza sola al recargar.
   await abrirAjustes(page, 'mantenimiento');
   const mantenimiento = page.locator('.modal-box [data-seccion="mantenimiento"]');
   await expect(mantenimiento).toContainText('Actualizaciones');

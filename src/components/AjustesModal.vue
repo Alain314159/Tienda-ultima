@@ -673,12 +673,7 @@
 
             <!-- Añadido oleada 2: versión puesta, última comprobación
                  y Buscar sin saltar de panel. -->
-            <FilaActualizaciones
-              @detalles="
-                ui.ajustesAbierto = false;
-                ui.statusPanelAbierto = true;
-              "
-            />
+            <FilaActualizaciones />
 
             <!-- W-P6: instalar la app (solo cuando el navegador ofrece el
                prompt; en la app nativa o ya instalada no hay nada que hacer). -->

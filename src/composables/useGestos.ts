@@ -84,7 +84,6 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       ui.shareSheetAbierto ||
       ui.busquedaGlobalAbierta ||
       ui.backupPanelAbierto ||
-      ui.statusPanelAbierto ||
       ui.cuentaAbierta ||
       ui.syncAbierto ||
       ui.hayDialogoLocal

@@ -8,7 +8,7 @@
  *   vía prop ariaLabel de vue-chartjs, que si no se pasa deja role="img"
  *   sin nombre: axe role-img-alt), toggles con aria-pressed y tabla de
  *   datos en <details> en el Dashboard.
- * - A-P3: los botones "×" de BackupPanel y StatusPanel tienen nombre
+ * - A-P3: el botón "×" de BackupPanel tienen nombre
  *   accesible (aria-label="Cerrar").
  * - A-P4: las 3 textareas de SyncWifi tienen aria-label.
  * - A-P5: "Cuándo avisarme" es un botón semántico (role + aria-expanded
@@ -308,8 +308,8 @@ describe('A-P2: gráficos y toggles en el código fuente', () => {
 });
 
 describe('A-P3: botones × con nombre accesible', () => {
-  it('BackupPanel y StatusPanel llevan aria-label="Cerrar" en el ×', () => {
-    for (const rel of ['src/components/BackupPanel.vue', 'src/components/StatusPanel.vue']) {
+  it('BackupPanel lleva aria-label="Cerrar" en el ×', () => {
+    for (const rel of ['src/components/BackupPanel.vue']) {
       const texto = leer(rel);
       expect(texto, rel).toContain('aria-label="Cerrar"');
       // El × sin nombre se anunciaba "por"/"times": ya no hay botón × sin etiqueta.
@@ -326,11 +326,9 @@ describe('A-P3: botones × con nombre accesible', () => {
     const ajustes = leer('src/components/AjustesModal.vue');
     expect(ajustes).toContain('ui.ajustesAbierto = false;');
     expect(ajustes).toContain('ui.backupPanelAbierto = true;');
-    expect(ajustes).toContain('ui.statusPanelAbierto = true;');
     const app = leer('src/App.vue');
     expect(app).toContain('ui.backupPanelAbierto = false;');
-    expect(app).toContain('ui.statusPanelAbierto = false;');
-    expect(app.match(/ui\.ajustesAbierto = true;/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(app.match(/ui\.ajustesAbierto = true;/g)?.length).toBeGreaterThanOrEqual(1);
   });
 });
 

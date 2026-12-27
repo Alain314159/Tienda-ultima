@@ -1,12 +1,12 @@
 /**
  * Tests PROFUNDOS de la UI transversal — Área 10 de la campaña de cobertura
- * profunda (80-90% de la app): StatusPanel, modales reka-ui, sheet Más,
+ * profunda (80-90% de la app): modales reka-ui, sheet Más,
  * navegación inferior, skeletons, notificaciones periódicas y el logger.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
@@ -225,38 +225,6 @@ describe('SkeletonLoader', () => {
     const { default: SkeletonLoader } = await import('../src/components/SkeletonLoader.vue');
     const w = await montar(SkeletonLoader, {});
     expect(w.findAll('.skeleton-line').length).toBe(5);
-    w.unmount();
-  });
-});
-
-// ============================================================
-// STATUS PANEL — sección de GitHub y cierre
-// ============================================================
-// La sección de actualizaciones OTA se eliminó con Capgo (oleada P0-5):
-// la PWA se actualiza sola con el service worker al recargar y el APK se
-// actualiza reinstalando desde GitHub Releases.
-describe('StatusPanel (GitHub y cierre)', () => {
-  async function montarStatusPanel() {
-    const { default: StatusPanel } = await import('../src/components/StatusPanel.vue');
-    const w = await montar(StatusPanel, {});
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 50));
-    await flushPromises();
-    return w;
-  }
-
-  it('GitHub sin token avisa, y el botón × emite close', async () => {
-    const w = await montarStatusPanel();
-    // GitHub sin token (VITE_GITHUB_TOKEN vacío en tests): la sección
-    // dice que no está disponible en esta compilación, sin error rojo
-    // ni botón de refrescar (revisión final, R5 P5).
-    expect(w.text()).toContain('no está disponible en esta compilación');
-    expect(w.text()).not.toContain('Token de GitHub no configurado');
-    expect(w.text()).not.toContain('Refrescar GitHub');
-
-    // Cerrar
-    await w.find('.modal-title .link-btn').trigger('click');
-    expect(w.emitted('close')).toHaveLength(1);
     w.unmount();
   });
 });

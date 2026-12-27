@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia } from 'pinia';
 
 const mocks = vi.hoisted(() => ({
   nativo: true,
@@ -57,7 +58,7 @@ import { version as versionApp } from '../package.json';
 
 function montarFila() {
   return mount(FilaActualizaciones, {
-    global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
+    global: { plugins: [createPinia()], components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
 }
 
@@ -96,7 +97,7 @@ describe('fila Actualizaciones en Ajustes', () => {
     await flushPromises();
     expect(w.text()).toContain(`Versión ${versionApp} · al día`);
     expect(w.text()).toContain('Última comprobación: hoy 09:05');
-    const buscar = w.findAll('button').filter((b) => b.text().trim() === 'Buscar')[0];
+    const buscar = w.findAll('button').filter((b) => b.text().trim() === 'Buscar actualizaciones')[0];
     expect(buscar).toBeTruthy();
     await buscar.trigger('click');
     await flushPromises();
@@ -105,7 +106,7 @@ describe('fila Actualizaciones en Ajustes', () => {
     w.unmount();
   });
 
-  it('hay una nueva: lo dice con su versión y ofrece descargarla sin salir', async () => {
+  it('hay una nueva: lo dice con su versión, sin Ver detalles ni Descargar suelto', async () => {
     mocks.estadoOta.value.disponible = true;
     mocks.estadoOta.value.versionDisponible = '7.5.0';
     // Ayer a las 09:05 locales (no «hace 24 h»: con cambio de hora eso
@@ -116,7 +117,8 @@ describe('fila Actualizaciones en Ajustes', () => {
     await flushPromises();
     expect(w.text()).toContain(`Versión ${versionApp} · hay una nueva: 7.5.0`);
     expect(w.text()).toContain('Última comprobación: ayer 09:05');
-    expect(w.findAll('button').some((b) => b.text().includes('Descargar la versión 7.5.0'))).toBe(true);
+    expect(w.findAll('button').some((b) => b.text().includes('Ver detalles'))).toBe(false);
+    expect(w.findAll('button').some((b) => b.text().trim() === 'Buscar actualizaciones')).toBe(true);
     w.unmount();
   });
 

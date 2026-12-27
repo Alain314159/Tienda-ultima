@@ -145,7 +145,6 @@ describe('A-E1: --bad-txt con contraste AA y textos en -txt', () => {
     // (el borde no es texto) y no debe contar.
     const TEXTO_BASE = /(?<!-)color:\s*var\(--(bad|ok|warn)\)/;
     for (const rel of [
-      'src/components/StatusPanel.vue',
       'src/App.vue',
       'src/components/AjustesModal.vue',
       'src/components/CuentaNube.vue',
@@ -157,9 +156,6 @@ describe('A-E1: --bad-txt con contraste AA y textos en -txt', () => {
     ]) {
       expect(leer(rel), rel).not.toMatch(TEXTO_BASE);
     }
-    expect(leer('src/components/StatusPanel.vue')).toContain('color: var(--ok-txt)');
-    expect(leer('src/components/StatusPanel.vue')).toContain('color: var(--bad-txt)');
-    expect(leer('src/components/StatusPanel.vue')).toContain('color: var(--warn-txt)');
     // Oleada 4: el color del mensaje de BackupPanel vive en las
     // clases msg-backup-error/ok de utilidades.css.
     expect(leer('src/components/BackupPanel.vue')).toContain('msg-backup-error');
