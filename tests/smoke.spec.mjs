@@ -135,8 +135,10 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
       console.log('  ⚠️  Boton Mas no encontrado');
     }
 
-    grabar('Abrir Ajustes desde header');
-    const btnAjustes = await page.$('header button:has-text("Ajustes")');
+    grabar('Abrir Ajustes desde Más (cabecera mínima 7.12.1)');
+    await page.click('nav button:has-text("Más")');
+    await esperar(600);
+    const btnAjustes = await page.$('.sheet button:has-text("Ajustes")');
     if (btnAjustes) {
       await btnAjustes.click();
       await esperar(1000);
@@ -178,9 +180,9 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
     // Ya no hay banner fijo: ningún .banner.off debe existir
     const bannerOff = await page.$('.banner.off');
     if (bannerOff) throw new Error('Sigue existiendo el banner fijo .banner.off');
-    // El botón Ajustes debe seguir siendo clicable: el elemento en el centro
+    // El icono Buscar debe seguir siendo clicable: el elemento en el centro
     // del botón tiene que ser el botón (o su hijo), no un banner encima
-    const btnAjustes2 = await page.$('header button[aria-label="Ajustes"]');
+    const btnAjustes2 = await page.$('header button[aria-label="Buscar"]');
     const box = await btnAjustes2.boundingBox();
     const enPunto = await page.evaluate(
       ({ x, y }) => {
@@ -189,8 +191,8 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
       },
       { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     );
-    if (enPunto !== 'Ajustes') throw new Error('El botón Ajustes está tapado sin conexión (en el punto hay: ' + enPunto + ')');
-    console.log('  ✅ Botón Ajustes clicable sin conexión');
+    if (enPunto !== 'Buscar') throw new Error('El icono Buscar está tapado sin conexión (en el punto hay: ' + enPunto + ')');
+    console.log('  ✅ Icono Buscar clicable sin conexión');
     await page.context().setOffline(false);
     await esperar(500);
 

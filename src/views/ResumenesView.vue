@@ -1040,28 +1040,33 @@ onMounted(async () => {
   gap: 0.3rem;
   padding: 0.55rem 0.7rem;
 }
+
 .cuadre-cab {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
   align-items: center;
 }
+
 .cuadre-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.2rem 0.8rem;
   font-size: 0.78rem;
 }
+
 .cuadre-col {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
   min-width: 0;
 }
+
 .cuadre-col + .cuadre-col {
   border-left: 1px solid var(--borde, rgb(127 127 127 / 25%));
   padding-left: 0.8rem;
 }
+
 .cuadre-tit {
   display: flex;
   align-items: center;
@@ -1072,6 +1077,7 @@ onMounted(async () => {
   letter-spacing: 0.04em;
   color: var(--mut);
 }
+
 .cuadre-pie {
   display: flex;
   justify-content: space-between;
@@ -1079,12 +1085,14 @@ onMounted(async () => {
   gap: 0.5rem;
   font-size: 0.78rem;
 }
+
 .cuadre-lotes-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   min-height: 32px;
 }
+
 .cuadre-lote {
   overflow-wrap: anywhere;
 }

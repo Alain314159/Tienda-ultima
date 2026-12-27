@@ -1025,6 +1025,7 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 .conteo-aplicados {
   margin: 0.7rem 0;
 }
+
 .conteo-buscar {
   margin: 0.4rem 0 0.6rem;
 }
