@@ -310,6 +310,27 @@ body > .modal-box {
   padding-left: 2.4rem;
 }
 
+/* Buscador de Ventas + icono de venta rápida en la misma fila
+   (orden de Alain 2026-12-27: venta rápida es un icono, no un botón). */
+.search-con-rapida {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+.search-con-rapida .search {
+  flex: 1;
+  min-width: 0;
+}
+.search-con-rapida .venta-rapida-icono {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  border-color: transparent;
+  color: #fff;
+}
+
 .search::before {
   content: '';
   position: absolute;

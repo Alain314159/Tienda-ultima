@@ -88,20 +88,32 @@
           </button>
         </div>
       </div>
-      <div class="search">
-        <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
-        <input
-          id="busq-venta"
-          ref="buscadorVentaRef"
-          v-model="busqVenta"
-          @focus="focusVenta = true"
-          type="text"
-          placeholder="Buscar producto..."
-          autocorrect="on"
-          autocapitalize="sentences"
-          @click="focusVenta = true"
-          @keyup.enter="agregarPrimero"
-        />
+      <div class="search-con-rapida">
+        <div class="search">
+          <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
+          <input
+            id="busq-venta"
+            ref="buscadorVentaRef"
+            v-model="busqVenta"
+            @focus="focusVenta = true"
+            type="text"
+            placeholder="Buscar producto..."
+            autocorrect="on"
+            autocapitalize="sentences"
+            @click="focusVenta = true"
+            @keyup.enter="agregarPrimero"
+          />
+        </div>
+        <button
+          type="button"
+          class="hist-icon-btn venta-rapida-icono"
+          title="Venta rápida"
+          :aria-label="ventaRapidaAbierta ? 'Ocultar venta rápida' : 'Venta rápida'"
+          :aria-expanded="ventaRapidaAbierta"
+          @click="ventaRapidaAbierta = !ventaRapidaAbierta"
+        >
+          <icon name="zap" :size="17"></icon>
+        </button>
       </div>
       <div v-if="focusVenta" class="drop-static">
         <div class="drop-head">
@@ -207,16 +219,8 @@
 
       <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
            No toca stock ni lotes; sí entra al total y a la ganancia. -->
-      <div class="u-7f03210f">
-        <button
-          class="btn warn btn-secundaria"
-          @click="ventaRapidaAbierta = !ventaRapidaAbierta"
-          :aria-expanded="ventaRapidaAbierta"
-        >
-          <icon name="zap" :size="16" color="#fff"></icon>
-          {{ ventaRapidaAbierta ? 'Ocultar' : 'Venta rápida' }}
-        </button>
-        <div class="u-3860e58b" v-if="ventaRapidaAbierta">
+      <div class="u-7f03210f" v-if="ventaRapidaAbierta">
+        <div class="u-3860e58b">
           <div class="grid2">
             <div>
               <label class="fld-label" for="vr-nombre">Nombre</label>

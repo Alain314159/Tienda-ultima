@@ -9,7 +9,7 @@
 import { n, m } from './numero';
 
 /** Denominaciones en CUP, de menor a mayor (monedas de 1 y 5 incluidas). */
-export const DENOMINACIONES = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+export const DENOMINACIONES = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
 /** Conteo por denominación: cuántos billetes/monedas de cada valor. */
 export type ConteoBilletes = Record<number, number | string>;

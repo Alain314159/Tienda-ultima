@@ -12,6 +12,12 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.12.2] - 2026-12-27
+
+### Changed
+
+- **Capturas de Alain (2026-12-27):** «Venta rápida» es un icono pequeño junto al buscador de Ventas (sin botón grande); la contadora de billetes sale comprimida (filas de 36 px) y suma denominaciones de 10.000 y 20.000 (cobro y arqueo, misma lista); en Inicio, Inversión y Ganancia disponible van en texto directo sobre el azul, sin cajas blanquecinas. Tests: `tests/capturas-7122.test.js`. No probado en teléfono real.
+
 ## [7.12.1] - 2026-12-27
 
 ### Changed

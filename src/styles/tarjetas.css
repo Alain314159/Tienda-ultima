@@ -41,9 +41,10 @@
   margin-top: 0.45rem;
 }
 .balance .saco {
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--r-sm);
+  /* Sin caja blanquecina (orden de Alain 2026-12-27): texto directo
+     sobre el azul del balance. */
+  background: transparent;
+  border: none;
   color: #fff;
   font: inherit;
   padding: 0.4rem 0.3rem;
@@ -52,7 +53,7 @@
   min-width: 0;
 }
 .balance .saco:active {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
 }
 .balance .saco .saco-lbl {
   display: flex;
