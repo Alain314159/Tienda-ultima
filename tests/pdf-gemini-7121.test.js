@@ -24,6 +24,11 @@ describe('PDF Gemini v7.12.0 verificado', () => {
   it('BUG-07 aria-expanded dinámico en Venta rápida', () => {
     expect(r('src/views/VentasView.vue')).toContain(':aria-expanded="ventaRapidaAbierta"');
   });
+  it('BUG-10 toast abajo sobre barra inferior, no tapado por cabecera', () => {
+    const app = r('src/App.vue');
+    expect(app).toContain('position="bottom-center"');
+    expect(app).not.toContain('position="top-center"');
+  });
   it('MEJ-01 crear cliente manual', () => {
     const v = r('src/views/ClientesView.vue');
     expect(v).toContain('Nuevo cliente');

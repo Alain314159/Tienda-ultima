@@ -271,7 +271,9 @@
     <BarraDeshacer v-if="!modoEmpleadoEfectivo" />
 
     <!-- TOAST -->
-    <Toaster position="top-center" :duration="3000" :visible-toasts="3" rich-colors close-button />
+    <!-- BUG-10: top-center quedaba tapado por la cabecera fija; abajo,
+         sobre la barra inferior, siempre visible (CSV, Deshacer). -->
+    <Toaster position="bottom-center" :offset="88" :mobile-offset="88" :duration="3000" :visible-toasts="3" rich-colors close-button />
     <!-- A-M4: live region propia para errores críticos (assertiva). El
          Toaster de vue-sonner anuncia con aria-live="polite"; los errores
          graves se escriben además aquí (ver utils/toast.ts) para que el
