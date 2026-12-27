@@ -112,8 +112,9 @@ test('A-E5: BottomNav marca la seccion activa con aria-current="page"', async ({
 test('A-E2 + A-E3: Ajustes tiene etiquetas, trampa de foco, Escape y retorno de foco', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirApp(page);
-  const botonAjustes = page.locator('header button[aria-label="Ajustes"]');
+  const botonAjustes = page.locator('nav button', { hasText: 'Más' });
   await botonAjustes.click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
   await expect(dialogo.getByText('Ajustes', { exact: true })).toBeVisible();

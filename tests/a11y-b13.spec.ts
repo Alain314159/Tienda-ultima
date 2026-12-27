@@ -45,7 +45,8 @@ test('teclado: foco visible y orden de tabulación hasta Ventas', async ({ page 
 });
 
 test('Ajustes Pantalla: aria-label dinámico de A−/A+', async ({ page }) => {
-  await page.locator('header button[aria-label="Ajustes"]').click();
+  await page.locator('nav button', { hasText: 'Más' }).click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   await expect(page.locator('.modal-box')).toBeVisible();
   await page.locator('.modal-box button[data-menu="pantalla"]').click();
   const menos = page.locator('.font-scale-btn', { hasText: 'A−' });
@@ -87,7 +88,8 @@ test('objetivos táctiles ~44 px (chart-toggle y font-scale-btn)', async ({ page
   await expect(toggle).toBeVisible();
   const cajaToggle = await toggle.boundingBox();
   expect(cajaToggle!.height).toBeGreaterThanOrEqual(43);
-  await page.locator('header button[aria-label="Ajustes"]').click();
+  await page.locator('nav button', { hasText: 'Más' }).click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   await page.locator('.modal-box button[data-menu="pantalla"]').click();
   const fsb = page.locator('.font-scale-btn').first();
   await expect(fsb).toBeVisible();
@@ -133,7 +135,8 @@ test('axe: Dashboard sin violaciones', async ({ page }) => {
 
 test('axe: Ajustes abierto sin violaciones', async ({ page }) => {
   await page.locator('.splash-screen').waitFor({ state: 'detached', timeout: 30_000 });
-  await page.locator('header button[aria-label="Ajustes"]').click();
+  await page.locator('nav button', { hasText: 'Más' }).click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   await expect(page.locator('.modal-box')).toBeVisible();
   const results = await new AxeBuilder({ page }).include('.modal-box').analyze();
   expect(results.violations).toEqual([]);

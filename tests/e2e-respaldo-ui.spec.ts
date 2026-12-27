@@ -17,7 +17,8 @@ const BASE_URL = process.env.BASE_URL || 'http://localhost:4173/Tienda-ultima/';
 async function abrirDatosSeguridad(page: Page) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('header.header')).toBeVisible({ timeout: 20000 });
-  await page.locator('button[aria-label="Ajustes"]').first().click();
+  await page.locator('nav button', { hasText: 'Más' }).click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   await page.locator('button[data-menu="datos"]').click();
   await expect(page.locator('[data-seccion="datos"]')).toBeVisible();
 }

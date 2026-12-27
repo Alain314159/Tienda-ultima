@@ -91,7 +91,8 @@ async function abrirDatos(page: Page) {
       .catch(() => false)
   )
     return;
-  await page.locator('button[aria-label="Ajustes"]').click();
+  await page.locator('nav button', { hasText: 'Más' }).click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   // isVisible() no espera: sin esperar al modal, en CI rápido el menú
   // aún no existía y se saltaba el clic. Esperar a menú o sección.
   const menu = page.locator('button[data-menu="datos"]');

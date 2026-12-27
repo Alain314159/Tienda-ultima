@@ -123,7 +123,8 @@ test('W-P6: con beforeinstallprompt, Ajustes muestra «Instalar app»', async ({
     });
     window.dispatchEvent(e);
   });
-  await page.locator('header button[aria-label="Ajustes"]').click();
+  await page.locator('nav button', { hasText: 'Más' }).click();
+  await page.locator('.sheet button', { hasText: 'Ajustes' }).click();
   // Ajustes (2026-12-22): «Instalar app» vive en Mantenimiento (antes
   // «Acerca de Tienda Pro», que ya no es sección del menú).
   await page.locator('.modal-box button[data-menu="mantenimiento"]').click();
