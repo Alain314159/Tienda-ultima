@@ -151,7 +151,7 @@ describe('teclaActiva', () => {
 describe('useCobro: denominaciones', () => {
   it('incluye monedas de 1 y 5 y el conteo las suma', async () => {
     const { denominaciones, cobroModal, calcBilletes } = useCobro();
-    expect(denominaciones).toEqual([1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]);
+    expect(denominaciones).toEqual([1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]);
     cobroModal.total = 100;
     cobroModal.billetes = { 5: 2, 1: 3 }; // 10 + 3 = 13
     calcBilletes();

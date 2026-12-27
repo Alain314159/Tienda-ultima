@@ -83,7 +83,7 @@ describe('chips de billetes: sugerenciasRecibido', () => {
     expect(sugerenciasRecibido(2600)).toEqual([3000, 4000, 5000]);
     expect(sugerenciasRecibido(4300)).toEqual([4500, 5000, 6000]);
     expect(sugerenciasRecibido(5100)).toEqual([5500, 6000, 10000]);
-    expect(sugerenciasRecibido(4990)).toEqual([5000, 6000]);
+    expect(sugerenciasRecibido(4990)).toEqual([5000, 6000, 10000]);
     expect(sugerenciasRecibido(730.5)).toEqual([800, 1000, 2000]);
     expect(sugerenciasRecibido(7)).toEqual([10, 20, 50]);
     expect(sugerenciasRecibido(0)).toEqual([]);
