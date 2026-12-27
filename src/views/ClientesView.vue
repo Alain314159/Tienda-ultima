@@ -219,6 +219,7 @@
             maxlength="80"
             placeholder="Nombre"
             autocomplete="off"
+            autocorrect="on"
             autocapitalize="words"
           />
           <label class="fld-label" for="nuevo-cliente-telefono">Teléfono (opcional)</label>
@@ -238,6 +239,8 @@
             maxlength="500"
             placeholder="Notas"
             autocomplete="off"
+            autocorrect="on"
+            autocapitalize="sentences"
           />
           <button type="button" class="btn ok" :disabled="creando || !nuevo.nombre.trim()" @click="crearManual">
             {{ creando ? 'Guardando…' : 'Guardar cliente' }}

@@ -1073,7 +1073,7 @@ onMounted(async () => {
   gap: 0.3rem;
   font-weight: 700;
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.04em;
   color: var(--mut);
 }

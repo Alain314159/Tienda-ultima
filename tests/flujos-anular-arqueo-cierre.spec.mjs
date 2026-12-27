@@ -215,7 +215,8 @@ const irACaja = async (page) => {
 
     // ============ EXPORTAR RESPALDO (antes de anular/arqueo/cierre) ============
     console.log('\n▶️  TEST: Exportar respaldo JSON');
-    await page.click('button[aria-label="Ajustes"]');
+    await page.click('nav button:has-text("Más")');
+    await page.click('.sheet button:has-text("Ajustes")');
     await esperar(1200);
     // Ajustes tiene menú de 6 secciones: el respaldo vive en «Datos y seguridad».
     await clickVisible(page, 'button[data-menu="datos"]');
@@ -320,7 +321,8 @@ const irACaja = async (page) => {
     await esperar(1500);
     check('Producto basura creado (2 productos)', (await leerDB(page, 'productos', (arr) => arr.length)) === 2);
 
-    await page.click('button[aria-label="Ajustes"]');
+    await page.click('nav button:has-text("Más")');
+    await page.click('.sheet button:has-text("Ajustes")');
     await esperar(1200);
     // El input de importar vive en la sección «Datos y seguridad».
     await clickVisible(page, 'button[data-menu="datos"]');

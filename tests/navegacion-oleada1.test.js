@@ -300,7 +300,7 @@ describe('CSS global #13: nada bajo la barra', () => {
     // El tope en px de la escala global se queda: a fuente grande el
     // hueco no se duplica con rem.
     expect(base).toContain('scroll-padding-bottom: calc(min(5.25rem, 88px) + env(safe-area-inset-bottom))');
-    expect(base).toContain('padding: 0.65rem 0.65rem calc(min(5rem, 84px) + env(safe-area-inset-bottom))');
+    expect(base).toContain('padding: 0.5rem 0.55rem calc(min(4.6rem, 76px) + env(safe-area-inset-bottom))');
     const nav = readFileSync(join(RAIZ, 'src/styles/listas-nav.css'), 'utf8');
     expect(nav).toContain('.nav button .nav-badge');
   });

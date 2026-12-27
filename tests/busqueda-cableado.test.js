@@ -208,7 +208,7 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     expect(wrapper.text()).toContain('1 resultado');
     expect(wrapper.text()).toContain('Agotados');
     expect(wrapper.text()).toContain('Café · Sin stock');
-    const boton = wrapper.findAll('button').find((b) => b.text().trim() === 'Comprar');
+    const boton = wrapper.findAll('button').find((b) => (b.attributes('aria-label') || '').startsWith('Comprar'));
     expect(boton).toBeTruthy();
     await boton.trigger('click');
     await flushPromises();
